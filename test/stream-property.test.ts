@@ -130,6 +130,20 @@ function fnBlock(r: R): string {
     () => `${words(r, 2)}\n[^${lab()}]: ${words(r, 2)}`,
   ][Math.floor(r() * 8)]();
 }
+// Citations in the same places, as [1], [1][2], [1, 2], and [web:1].
+function citeBlock(r: R): string {
+  const n = () => String(1 + Math.floor(r() * 12));
+  const c = () => pick(r, [() => `[${n()}]`, () => `[${n()}][${n()}]`, () => `[${n()}, ${n()}]`, () => `[web:${n()}]`])();
+  return [
+    () => `${words(r, 2)}${c()} ${words(r, 2)} ${c()}.`,
+    () => `- ${words(r, 1)}${c()}\n- ${words(r, 1)}`,
+    () => `> ${words(r, 1)}${c()}`,
+    () => `| a | b |\n|---|---|\n| ${words(r, 1)}${c()} | ${words(r, 1)} |`,
+    () => `${'#'.repeat(1 + Math.floor(r() * 3))} ${words(r, 1)}${c()}`,
+    () => `**${words(r, 1)}${c()}** and *${words(r, 1)}* ${c()}`,
+  ][Math.floor(r() * 6)]();
+}
+const genCiteBlocks = (r: R) => Array.from({ length: 2 + Math.floor(r() * 4) }, () => (r() < 0.6 ? citeBlock(r) : block(r)));
 const genFnBlocks = (r: R) => Array.from({ length: 2 + Math.floor(r() * 4) }, () => (r() < 0.6 ? fnBlock(r) : block(r)));
 // Footnote ids carry a number per renderer.
 const ids = (s: string) => s.replace(/-\d+-fn/g, '-N-fn');
@@ -202,6 +216,7 @@ describe('streaming property test', () => {
       gen: genMathBlocks,
     },
     { name: 'footnotes on', opts: { footnotes: true } as Options, leak: MARKERS, gen: genFnBlocks },
+    { name: 'citations on', opts: { citations: true } as Options, leak: MARKERS, gen: genCiteBlocks },
   ];
   for (const v of variants)
     it(`keeps the properties on random documents (${v.name})`, () => {

@@ -16,6 +16,7 @@
      blockquote.limmat-alert.limmat-alert-note (or tip, important, warning, caution) > p.limmat-alert-title, then the content blocks
      sup.limmat-fnref > a (a footnote reference), section.limmat-footnotes[aria-label] > ol > li[tabindex=-1] (notes in a row),
        each ending in a.limmat-fnback (a link back to the reference)
+     sup.limmat-cite > button[data-cite] (a citation)
      span.limmat-math (a formula, inline), plus limmat-math-display for display math (a div when it is a block), and limmat-math-open while its closing delimiter is still arriving and nothing is drawn yet (its tex shows as text)
 */
 :root,
@@ -287,6 +288,7 @@
 .limmat-link:focus-visible,
 .limmat-fnref a:focus-visible,
 .limmat-fnback:focus-visible,
+.limmat-cite button:focus-visible,
 .limmat-footnotes li:focus {
   outline: 2px solid var(--limmat-focus);
   outline-offset: 2px;
@@ -316,6 +318,28 @@
 .limmat-footnotes li p {
   margin: 0.25em 0;
 }
+.limmat-cite {
+  font-size: 0.75em;
+  line-height: 0;
+  vertical-align: 0.15em;
+}
+.limmat-cite button {
+  font: inherit;
+  line-height: 1.4; /* its own, so the whole pill is a click target */
+  display: inline-block;
+  min-width: 1.75em;
+  margin: -0.3em 0.15em; /* the negative margin keeps the line height even */
+  padding: 0 0.45em;
+  text-align: center;
+  border: 1px solid var(--limmat-border);
+  border-radius: 999px;
+  background: var(--limmat-code-bg);
+  color: var(--limmat-link);
+  cursor: pointer;
+}
+.limmat-cite button:hover {
+  border-color: var(--limmat-link);
+}
 @media (forced-colors: active) {
   .limmat-code,
   .limmat-code-head,
@@ -328,7 +352,8 @@
     border: 1px solid CanvasText;
   }
   .limmat-kbd,
-  .limmat-details {
+  .limmat-details,
+  .limmat-cite button {
     border-color: CanvasText;
   }
   .limmat-alert {

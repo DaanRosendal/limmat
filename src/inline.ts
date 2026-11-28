@@ -14,6 +14,7 @@ export type Inline =
   | { k: 'l'; href: string; img: boolean; kids: Inline[] } // link, or image (img: rendered as its alt text)
   | { k: 'a'; s: string; href: string; ang?: true } // autolink, the text is the URL or email (`ang`: written in angle brackets)
   | { k: 'f'; s: string } // footnote reference, `s` is its label
+  | { k: 'r'; s: string; raw: string } // citation: its id ('1', 'web:1'), and on the first of a group the text it was written as
   | { k: 'm'; s: string; disp: boolean; open?: true }; // math: the tex (`open`: its closing delimiter has not arrived yet, so the tex shows as plain text)
 
 /** Which math syntax parseInline looks for, when the `renderMath` option is on. The backslash and double dollar forms are always on. */
@@ -26,7 +27,7 @@ export interface MathOpts {
  * place as the CommonMark delimiter stack resolves, and esbuild does not mangle property names, so keep them short.
  */
 interface N {
-  k: 't' | 'c' | 'br' | 'e' | 'l' | 'a' | 'd' | '[' | 'h' | 'g' | 'm' | 'f'; // text, code, break, emphasis, link, autolink, delimiter run, open bracket, list head, HTML tag token, math, footnote reference
+  k: 't' | 'c' | 'br' | 'e' | 'l' | 'a' | 'd' | '[' | 'h' | 'g' | 'm' | 'f' | 'r'; // text, code, break, emphasis, link, autolink, delimiter run, open bracket, list head, HTML tag token, math, footnote reference, citation
   s?: string; // text, code, or autolink text, or the source text of an HTML tag token
   tag?: string; // emphasis or HTML element name
   kids?: N[]; // children of emphasis and links
@@ -37,6 +38,7 @@ interface N {
   img?: boolean; // image rather than link
   d?: number; // nesting depth of this node's subtree, capped at MAXDEPTH
   ch?: string; // delimiter character (* _ ~)
+  raw?: string; // a citation as written (on the first of a group)
   n?: number; // delimiter run length still unmatched
   o?: boolean; // delimiter can open emphasis, or the HTML tag token is an opening tag
   c?: boolean; // delimiter can close emphasis
@@ -369,7 +371,11 @@ function dollarClose(s: string, i: number, spec: boolean): number {
   return -2;
 }
 
-export function parseInline(s: string, spec: boolean, tags: ReadonlySet<string> = DEFAULT_TAGS, math?: MathOpts, fn = false): Inline[] {
+// Citations, numbered 1 to 999, and the start of one at the end of the text. Each `[` is tried once, and neither pattern backtracks past its own run.
+const CITE = /\[(?:(?:web:)?[1-9]\d{0,2}, *)*(?:web:)?[1-9]\d{0,2}\]/y;
+const CITE_OPEN = /\[(?:(?:web:)?[1-9]\d{0,2}, *)*(?:(?:web:)?[1-9]\d{0,2}|w|we|web|web:)?$/y;
+
+export function parseInline(s: string, spec: boolean, tags: ReadonlySet<string> = DEFAULT_TAGS, math?: MathOpts, ext = 0): Inline[] {
   const out: N[] = [];
   const brk: number[] = [];
   const n = s.length;
@@ -384,6 +390,17 @@ export function parseInline(s: string, spec: boolean, tags: ReadonlySet<string> 
   // A footnote reference `[^label]` (no space or bracket in the label) ends at its `]`, unless a `(` follows, which makes it a link.
   // While streaming, a `[^` followed only by label characters is held back (n), because it may still become one. 0: not one.
   let fj = 0;
+  // A citation (`[1]`, `[1, 2]`, `[web:1]`) ends at its `]`, unless a `(` follows (a link) or a `:` (a line that lists a source).
+  // While streaming, a `[` followed only by the start of one is held back (n). 0: not one.
+  const citeEnd = (i: number) => {
+    CITE.lastIndex = i;
+    if (CITE.test(s)) {
+      const j = CITE.lastIndex - 1;
+      return s[j + 1] !== '(' && s[j + 1] !== ':' ? j : 0;
+    }
+    CITE_OPEN.lastIndex = i;
+    return spec && CITE_OPEN.test(s) && CITE_OPEN.lastIndex > i + 1 ? n : 0;
+  };
   const fnEnd = (i: number) => {
     let j = i + 2;
     while (j < n && j < i + 1002 && !WS.test(s[j]) && s[j] !== '[' && s[j] !== ']') j++;
@@ -525,9 +542,16 @@ export function parseInline(s: string, spec: boolean, tags: ReadonlySet<string> 
         ts = e;
       }
       i = e;
-    } else if (fn && c === '[' && s[i + 1] === '^' && (fj = fnEnd(i))) {
+    } else if (ext & 1 && c === '[' && s[i + 1] === '^' && (fj = fnEnd(i))) {
       text(i);
       if (fj < n) out.push({ k: 'f', s: s.slice(i + 2, fj) });
+      ts = i = fj < n ? fj + 1 : n;
+    } else if (ext & 2 && c === '[' && (fj = citeEnd(i))) {
+      text(i);
+      if (fj < n)
+        s.slice(i + 1, fj)
+          .split(',')
+          .forEach((id, k) => out.push({ k: 'r', s: id.trim(), raw: k ? '' : s.slice(i, fj + 1) }));
       ts = i = fj < n ? fj + 1 : n;
     } else if (c === '[' || (c === '!' && s[i + 1] === '[')) {
       text(i);

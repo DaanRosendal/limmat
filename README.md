@@ -17,7 +17,7 @@ Streaming markdown for LLM chat. Half-typed syntax like `[docs](https://example`
 - **Predictable.** However the text is cut into chunks, the page ends up the same as rendering it all at once.
 - **Safe.** It builds DOM nodes, never HTML strings, so hostile text stays text. Remote images load by default, so limit them with `images` (see [Safety](#safety)).
 - **Any framework.** Ready-made components for React, Vue, Svelte, and Solid. Angular and plain JavaScript take any DOM element.
-- **Small and fast.** 16.4 kB gzip and no dependencies ([how it compares](#how-it-compares)). A 100 KB reply streamed in small chunks takes about 20 ms in total in Chromium.
+- **Small and fast.** 16.9 kB gzip and no dependencies ([how it compares](#how-it-compares)). A 100 KB reply streamed in small chunks takes about 20 ms in total in Chromium.
 
 ## Install and usage
 
@@ -175,11 +175,12 @@ limmat follows [CommonMark](https://spec.commonmark.org/0.31.2/) and GFM for the
 | Collapsible sections (`<details>`) | ✅&nbsp;Supported | Each tag alone on its line. |
 | Math (`$x$`, `\(x\)`, `$$x$$`) | ✅&nbsp;Supported | Opt-in through `renderMath` (`limmat/katex` provides one). Not in `limmat/server`. |
 | Footnotes (`[^1]`) | ✅&nbsp;Supported | Opt-in through `footnotes`. Notes stay where they are written instead of moving to the end. |
+| Citations (`[1]`) | ✅&nbsp;Supported | Opt-in through `citations`. limmat knows no URLs: `onCitationClick` reports which one was clicked. |
 | Lists | ⚠️&nbsp;Partial | Nesting works. A blank line makes an item loose, and earlier items stay tight. |
 | Links and bare URLs | ⚠️&nbsp;Partial | Only http, https, and mailto. Titles are dropped. Unsafe URLs show as text. |
 | Images | ⚠️&nbsp;Partial | On by default and loaded without a click, so limit them with `images`. No titles. |
 | Raw HTML | ⚠️&nbsp;Partial | Shown as text, except a few tags like `<kbd>` and `<sub>`. |
-| Reference links, citations, emoji codes | ❌&nbsp;Not&nbsp;yet | Shown as text. Citations are planned as an opt-in. |
+| Reference links, emoji codes | ❌&nbsp;Not&nbsp;yet | Shown as text. |
 <!-- support:end -->
 
 The [demo](https://limmat.daanrosendal.com/#whats-supported) lists the CommonMark examples passed for every feature.
@@ -197,12 +198,14 @@ Pass options as the second argument to `createRenderer`. All are optional, and t
 | `renderMath` | none | `(el, tex, { display, open }) => void`, called once for each finished formula (`\(x\)`, `\[x\]`, `$$x$$`, and `$x$`), and with `open: true` while one is still arriving. Fill `el` with your math library's output. It may return a promise. `limmat/katex` provides one. Without it, math stays text. |
 | `singleDollarMath` | `true` | With `renderMath` set, `$x^2$` is math, and prices like `$5 and $10` stay text. `false` keeps math to `\(x\)`, `\[x\]`, and `$$x$$`. |
 | `footnotes` | `false` | `[^1]` becomes a numbered link and `[^1]: text` a note with a link back, numbered in the order they are referenced. Notes stay where they are written. |
+| `citations` | `false` | `[1]`, `[1, 2]`, and `[web:1]` become small buttons, for answers that cite sources by number. limmat knows no URLs: handle clicks with `onCitationClick`. |
 | `onLinkClick` | none | `(href, event) => boolean`. Return `true` to handle the click yourself. |
+| `onCitationClick` | none | `(id, event) => void`, called when a citation is clicked, with its id as written (`'1'` or `'web:1'`). |
 | `isInternalPath` | all paths | `(path) => boolean`. Decides which site paths like `/docs/x` become links. Check the whole path. |
 | `allowedProtocols` | `https`, `http`, `mailto`, and 4 more | Protocols that become links. The default also includes `tel`, `irc`, `ircs`, and `xmpp`. Others show as text. A protocol you list is trusted, except `javascript`, `data`, and `vbscript`, which are always refused. |
 | `externalLinksNewTab` | `true` | `false` opens links in the same tab. |
 | `classPrefix` | `'limmat'` | Prefix for generated classes: letters, digits, `_`, and `-`, starting with a letter or `_`. The bundled CSS only styles the default. |
-| `labels` | English | Text for the Copy button, screen readers, and alert titles: `copy`, `copied`, `table`, `done`, `todo`, `imageNotShown`, `footnotes`, `backref`, `note`, `tip`, `important`, `warning`, `caution`. An empty label uses the default. |
+| `labels` | English | Text for the Copy button, screen readers, and alert titles: `copy`, `copied`, `table`, `done`, `todo`, `imageNotShown`, `footnotes`, `backref`, `citation`, `note`, `tip`, `important`, `warning`, `caution`. An empty label uses the default. |
 
 For example:
 

@@ -44,13 +44,21 @@ export interface Options {
    * The links move focus within the container and do not call `onLinkClick`.
    */
   footnotes?: boolean;
+  /**
+   * Citations. Default false. `[1]`, `[1][2]`, `[1, 2]`, and `[web:1]` (numbers 1 to 999) become small buttons (`sup.limmat-cite > button[data-cite]`), for search answers and RAG prompts that cite sources by number.
+   * limmat knows no URLs: handle a click with `onCitationClick`, or add your own listeners (for a hover card) and read `data-cite`. Brackets in code and in link text stay as written, and so do `[1](url)`, a link, and a `[1]` followed by `:`.
+   * It is opt-in because text like `arr[1]` becomes a citation too.
+   */
+  citations?: boolean;
+  /** `(id, event) => void`, called when the reader clicks a citation, with its id as written: '1', or 'web:1'. */
+  onCitationClick?: (id: string, event: MouseEvent) => void;
   /** With `renderMath` set, `$x^2$` is math: no space just inside the dollars, and a closing `$` after a number is not followed by a digit, so prices like `$5 and $10` stay text. Default true. false keeps `$$x$$` and the backslash forms and leaves a single `$` alone. */
   singleDollarMath?: boolean;
   /** Minimum ms between re-renders of the open block. Default 50. 0 renders on every write. Non-finite values use the default. */
   throttleMs?: number;
   /** Prefix for every generated class: letters, digits, `_` and `-`, starting with a letter or `_`. Default 'limmat', also for anything else. The bundled style.css only styles the default prefix. */
   classPrefix?: string;
-  /** Visible and accessible text, for translation. Defaults: copy 'Copy', copied 'Copied', table 'Table', done 'Completed', todo 'Not completed', imageNotShown 'Image not shown', footnotes 'Footnotes' (the name of a list of notes), backref 'Back to reference' (followed by its number), and the alert titles note 'Note', tip 'Tip', important 'Important', warning 'Warning', caution 'Caution'. An empty or blank label uses its default. */
+  /** Visible and accessible text, for translation. Defaults: copy 'Copy', copied 'Copied', table 'Table', done 'Completed', todo 'Not completed', imageNotShown 'Image not shown', footnotes 'Footnotes' (the name of a list of notes), backref 'Back to reference' (followed by its number), citation 'Source' (followed by its number), and the alert titles note 'Note', tip 'Tip', important 'Important', warning 'Warning', caution 'Caution'. An empty or blank label uses its default. */
   labels?: {
     copy?: string;
     copied?: string;
@@ -60,6 +68,7 @@ export interface Options {
     imageNotShown?: string;
     footnotes?: string;
     backref?: string;
+    citation?: string;
     note?: string;
     tip?: string;
     important?: string;
@@ -187,6 +196,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
   const fnOn = o.footnotes === true;
   const fx = (mathOn ? 1 : 0) | (fnOn ? 2 : 0); // the syntax scan() looks for
   const rid = ++renderers;
+  const ix = (fnOn ? 1 : 0) | (o.citations === true ? 2 : 0); // the inline syntax parseInline() looks for
   const lb = o.labels ?? {};
   // An empty label would leave a button or a table with no accessible name.
   const lab = (v: unknown, d: string) => (typeof v === 'string' && v.trim() ? v : d);
@@ -199,6 +209,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     imageNotShown: lab(lb.imageNotShown, 'Image not shown'),
     footnotes: lab(lb.footnotes, 'Footnotes'),
     backref: lab(lb.backref, 'Back to reference'),
+    citation: lab(lb.citation, 'Source'),
     note: lab(lb.note, 'Note'),
     tip: lab(lb.tip, 'Tip'),
     important: lab(lb.important, 'Important'),
@@ -275,7 +286,15 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
 
   const plain = (ns: Inline[]): string =>
     ns
-      .map((n) => (n.k === 't' || n.k === 'c' || n.k === 'a' || n.k === 'm' || n.k === 'f' ? n.s : n.k === 'br' ? ' ' : plain(n.kids)))
+      .map((n) =>
+        n.k === 't' || n.k === 'c' || n.k === 'a' || n.k === 'm' || n.k === 'f'
+          ? n.s
+          : n.k === 'r'
+            ? n.raw
+            : n.k === 'br'
+              ? ' '
+              : plain(n.kids),
+      )
       .join('');
 
   const mathCls = (disp: boolean, open: boolean) =>
@@ -378,7 +397,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
 
   function inline(parent: Element, s: string, spec: boolean) {
     const st: { nodes: Inline[]; i: number; el: Element; il: boolean }[] = [
-      { nodes: parseInline(s, spec, tags, mathOpts, fnOn), i: 0, el: parent, il: false },
+      { nodes: parseInline(s, spec, tags, mathOpts, ix), i: 0, el: parent, il: false },
     ];
     while (st.length) {
       const f = st[st.length - 1];
@@ -403,6 +422,19 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
           sup.append(a);
         }
         f.el.append(sup);
+      } else if (x.k === 'r') {
+        if (f.il)
+          f.el.append(x.raw); // in link text: as written, no button inside a link
+        else {
+          const num = x.s.replace('web:', '');
+          const sup = h('sup', cls('cite'));
+          const b = h('button', undefined, num);
+          b.setAttribute('type', 'button');
+          b.setAttribute('data-cite', x.s); // checked by the citation pattern in parseInline()
+          b.setAttribute('aria-label', `${label.citation} ${num}`);
+          sup.append(b);
+          f.el.append(sup);
+        }
       } else if (x.k === 'e') {
         const el = h(x.tag, x.tag === 'kbd' ? cls('kbd') : undefined);
         f.el.append(el);
@@ -1020,6 +1052,8 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
         ev.preventDefault();
         (container.querySelector(t.getAttribute('href')!) as HTMLElement | null)?.focus();
       } else if (o.onLinkClick?.(t.getAttribute('href') ?? '', ev) === true) ev.preventDefault();
+    } else if (t.hasAttribute('data-cite') && t.parentElement?.classList.contains(cls('cite'))) {
+      o.onCitationClick?.(t.getAttribute('data-cite')!, ev);
     } else if (t.classList.contains(cls('copy'))) {
       const code = t.closest('.' + cls('code'))?.querySelector('code');
       const status = t.parentElement?.querySelector('.' + cls('status'));

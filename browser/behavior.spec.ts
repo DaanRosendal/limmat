@@ -255,6 +255,34 @@ test('an image that is not shown is a pill that says so', async ({ page }) => {
   expect(r).toEqual({ text: 'Image not shown: a chart', border: 'solid', radius: true });
 });
 
+test('a citation is a pill that is clickable across its whole box and keeps the line height', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const root = document.getElementById('root')!;
+    root.replaceChildren();
+    root.style.width = '600px';
+    const make = (text: string) => {
+      const box = document.createElement('div');
+      root.append(box);
+      const r = (window as any).limmat.createRenderer(box, { citations: true });
+      r.write(text);
+      r.end();
+      return box;
+    };
+    const plain = make('It is tall.').querySelector('p')!.getBoundingClientRect().height;
+    const p = make('It is tall[12].').querySelector('p')!;
+    const b = p.querySelector('button[data-cite]') as HTMLElement;
+    const box = b.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + 2, box.top + box.height / 2);
+    return {
+      tall: box.height >= 12,
+      wide: box.width > box.height,
+      edgeHits: hit === b,
+      sameLine: p.getBoundingClientRect().height === plain,
+    };
+  });
+  expect(r).toEqual({ tall: true, wide: true, edgeHits: true, sameLine: true });
+});
+
 test('renders every document under Trusted Types, where an HTML string sink throws', async ({ page }) => {
   await page.route('https://limmat.test/tt', (route) =>
     route.fulfill({
