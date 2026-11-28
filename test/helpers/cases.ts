@@ -186,4 +186,6 @@ export const CORPUS: string[] = [
   'Math (plain text unless renderMath is set): \\(x^2\\) and $y_1$ and $5 and $10, \\[z\\] and $$w$$.\n\n$$\na = b\n- c\n$$\n\n\\begin{cases}\nx\n\\end{cases}\n\nEnds with an open \\(formula and $$block',
   'Loose lists:\n\n1. **First**\n\n   Its text.\n\n2. **Second**\n\n   - nested\n   - tight\n\n   More.\n\n3. Third\n\n- a\n- b\n\n- c\n\n- [ ] open task\n\n- [x] done task\n\n  with a second paragraph\n\n- one\n  - two\n\n  - three\n- four\n\n1. x\n\n   ```\n   code\n\n   more\n   ```\n\n   > quote\n\nEnds with an item and a blank line\n\n- last\n\n',
   'Small list and line fixes:\n\nOne trailing space \nis dropped, two  \nmake a break.\n\n-\n\n  text after an empty item\n\n- Bar\n  ---\n  baz\n\n- a\n  ```\n  x\n  ```\n  after the fence\n\n1.\n  continues the empty item\n',
+  // Tabs after a list marker, in a quote, before a nested item, on a continuation line, and inside a fence in a list item (#25).
+  '-\tfoo\n- a\n\t- b\n\n>\t\tquoted code\n\n  - item\n\n\tcontinued\n\n- make:\n\n  \x60\x60\x60make\n  all:\n  \techo hi\n  \x60\x60\x60\n',
 ];

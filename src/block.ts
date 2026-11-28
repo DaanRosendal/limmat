@@ -23,7 +23,7 @@ export type Unit = Span &
 
 // `[^\n]` instead of `.`: a dot stops at \r, \u2028 and \u2029, which made some of these regexes backtrack badly.
 const ATXRE = /^ {0,3}(#{1,6})(?:[ \t]([^\n]*))?$/;
-export const LI = /^( *)([-*+]|\d{1,9}[.)])(?:( +)([^\n]*)|$)/;
+export const LI = /^( *)([-*+]|\d{1,9}[.)])(?:([ \t]+)([^\n]*)|$)/;
 const FENCE = /^( {0,3})(`{3,}|~{3,})([^\n]*)$/;
 const STAR_BOLD = /^ {0,3}\*[ \t]+\*{2,}$/;
 const BARE = /^ {0,3}(?:[-*+]|\d{1,9}[.)])$/;
@@ -85,6 +85,29 @@ interface Closer {
 }
 
 export const spaces = (l: string) => l.length - l.trimStart().length;
+/** Columns of indent at the start of `l`, whose first character is at column `c0`: a tab reaches the next multiple of four. */
+export function cols(l: string, c0 = 0): number {
+  let c = c0;
+  for (let i = 0; i < l.length && (l[i] === ' ' || l[i] === '\t'); i++) c += l[i] === ' ' ? 1 : 4 - (c % 4);
+  return c - c0;
+}
+/**
+ * `l` without its first `k` columns of indent (or all of it, if it has fewer), counted from column `c0`. A tab that is only
+ * partly removed leaves its other columns as spaces. The rest of the line is untouched, so a tab in code stays a tab.
+ */
+export function cut(l: string, k: number, c0 = 0): string {
+  let c = c0;
+  let i = 0;
+  for (; i < l.length && c - c0 < k && (l[i] === ' ' || l[i] === '\t'); i++) c += l[i] === ' ' ? 1 : 4 - (c % 4);
+  return ' '.repeat(Math.max(0, c - c0 - k)) + l.slice(i);
+}
+/** The line without its `>` and the one column of space after it (a tab gives one of its columns), counted from column `c0`. */
+export function unquote(l: string, c0 = 0): string {
+  const k = /^ {0,3}>/.exec(l)?.[0].length;
+  if (k === undefined) return l;
+  if (l[k] === ' ') return l.slice(k + 1);
+  return l[k] === '\t' ? ' '.repeat(3 - ((c0 + k) % 4)) + l.slice(k + 1) : l.slice(k);
+}
 
 /** ATX heading: [level, text without the optional closing #s], or null. Linear, no regex backtracking. */
 export function atx(l: string): [number, string] | null {
@@ -282,32 +305,31 @@ interface Last {
 // Nesting deeper than the renderer builds (MAX_DEPTH in index.ts) is text, so no more containers are tracked, which keeps `step` cheap on deep input.
 const MAX_PRE = 12;
 /** Does the line start with four columns of indent? A tab counts to the next multiple of four, so a line that starts with a tab is indented. */
-const isCode = (l: string) => {
-  for (let i = 0, col = 0; i < l.length; i++) {
+const isCode = (l: string, c0 = 0) => {
+  for (let i = 0, col = c0; i < l.length; i++) {
     if (l[i] === ' ') col++;
     else if (l[i] === '\t') col += 4 - (col % 4);
     else return false;
-    if (col >= 4) return true;
+    if (col - c0 >= 4) return true;
   }
   return false;
 };
 /** The line without its first four columns of indent. A tab that is only partly used leaves its spaces. */
-export function dedent4(l: string): string {
-  let col = 0;
-  let i = 0;
-  for (; i < l.length && col < 4 && (l[i] === ' ' || l[i] === '\t'); i++) col += l[i] === ' ' ? 1 : 4 - (col % 4);
-  return ' '.repeat(Math.max(0, col - 4)) + l.slice(i);
-}
+export const dedent4 = (l: string, c0 = 0) => cut(l, 4, c0);
 const newLast = (): Last => ({ para: false, tbl: false, prev: '', pre: [], fe: null });
 const dropQuote = (c: string) => c.replace(/^ {0,3}> ?/, '');
 /** The column where the content of the list item that line `l` (matched by `m`) opens starts. */
-const itemOff = (m: RegExpExecArray) => m[1].length + m[2].length + (!m[4] || (m[3]?.length ?? 1) > 4 ? 1 : (m[3]?.length ?? 1));
+const itemOff = (m: RegExpExecArray, c0 = 0) => {
+  const k = m[1].length + m[2].length;
+  const w = m[3] ? cols(m[3], c0 + k) : 1;
+  return k + (!m[4] || w > 4 ? 1 : w);
+};
 function step(s: Last, c: string, det: boolean, mt: number): void {
   let k = 0;
   for (; k < s.pre.length; k++) {
     const w = s.pre[k];
-    if (w === 0 ? !BQ.test(c) : spaces(c) < w) break;
-    c = w === 0 ? dropQuote(c) : c.slice(w);
+    if (w === 0 ? !BQ.test(c) : cols(c) < w) break;
+    c = w === 0 ? dropQuote(c) : cut(c, w);
   }
   if (k < s.pre.length) {
     if (s.para && c.trim() && !interrupts(c, det, mt)) {
@@ -348,10 +370,10 @@ function step(s: Last, c: string, det: boolean, mt: number): void {
 }
 
 /** The indented code that starts at line i: lines indented four spaces, with blank lines between them. `e` ends its text, and `j` includes the blank lines after it. */
-function indentEnd(L: string[], i: number): { e: number; j: number } {
+function indentEnd(L: string[], i: number, c0: number): { e: number; j: number } {
   let e = i + 1;
   let j = i + 1;
-  for (; j < L.length && (!L[j].trim() || isCode(L[j])); j++) if (L[j].trim()) e = j + 1;
+  for (; j < L.length && (!L[j].trim() || isCode(L[j], c0)); j++) if (L[j].trim()) e = j + 1;
   return { e, j };
 }
 
@@ -390,7 +412,16 @@ function quoteEnd(L: string[], i: number, det: boolean, mt: number): number {
  * if `text` (from column `first`, for a footnote definition). Returns the end of its content (`last`) and the end including
  * trailing blank lines (`j`).
  */
-function itemEnd(L: string[], i: number, off: number, text: boolean, det: boolean, mt: number, first = off): { last: number; j: number } {
+function itemEnd(
+  L: string[],
+  i: number,
+  off: number,
+  text: boolean,
+  det: boolean,
+  mt: number,
+  first = off,
+  c0 = 0,
+): { last: number; j: number } {
   const n = L.length;
   let j = i + 1;
   let fe: Closer | null = null;
@@ -401,7 +432,7 @@ function itemEnd(L: string[], i: number, off: number, text: boolean, det: boolea
   for (; j < n; j++) {
     const x = L[j];
     if (fe) {
-      if (x.trim() && spaces(x) < off) break; // the item ended, and its fence with it
+      if (x.trim() && cols(x, c0) < off) break; // the item ended, and its fence with it
       if (fe.test(x)) {
         fe = null;
         s.para = false;
@@ -417,18 +448,18 @@ function itemEnd(L: string[], i: number, off: number, text: boolean, det: boolea
       s.fe = null;
       continue;
     }
-    const xi = spaces(x);
-    if (xi >= off) {
-      const f = fence(x.slice(off));
-      const mo = f || !(mt & 1) ? null : mathOpen(x.slice(off));
+    if (cols(x, c0) >= off) {
+      const xs = cut(x, off, c0);
+      const f = fence(xs);
+      const mo = f || !(mt & 1) ? null : mathOpen(xs);
       if (f) {
         fe = closer(f, ' *');
         s.para = s.tbl = false;
       } else if (mo) {
         fe = mathCloser(mo);
         s.para = s.tbl = false;
-      } else step(s, x.slice(off), det, mt);
-    } else if ((LI.test(x) && !isCode(x)) || interrupts(x, det, mt) || blank || !s.para)
+      } else step(s, xs, det, mt);
+    } else if ((LI.test(x) && !isCode(x, c0)) || interrupts(x, det, mt) || blank || !s.para)
       break; // four spaces is too much for a new item, so it continues the paragraph
     else s.prev = x;
     blank = false;
@@ -457,7 +488,17 @@ export const sameList = (u: Unit, v: Unit) => u.k === 'li' && v.k === 'li' && u.
  * `lz[k]` says line k is a lazy line: it came without the prefix of its quote or list item, so it continues a paragraph and
  * cannot be a delimiter row. `mt` turns on syntax: 1 is math, 2 is footnote definitions.
  */
-export function scan(L: string[], tbl: Al | null, partial: boolean, final: boolean, det = 0, dh = false, lz?: boolean[], mt = 0): Unit[] {
+export function scan(
+  L: string[],
+  tbl: Al | null,
+  partial: boolean,
+  final: boolean,
+  det = 0,
+  dh = false,
+  lz?: boolean[],
+  mt = 0,
+  c0 = 0,
+): Unit[] {
   const lazy = (k: number) => !!lz?.[k];
   const U: Unit[] = [];
   const n = L.length;
@@ -500,16 +541,16 @@ export function scan(L: string[], tbl: Al | null, partial: boolean, final: boole
       continue;
     }
     if (tbl) {
-      if (!interrupts(l, !!det, mt) && !isCode(l)) {
+      if (!interrupts(l, !!det, mt) && !isCode(l, c0)) {
         U.push({ k: 'tr', a: i, e: i + 1, b: i + 1, al: tbl });
         i++;
         continue;
       }
       tbl = null;
     }
-    if (!lazy(i) && isCode(l)) {
+    if (!lazy(i) && isCode(l, c0)) {
       // Here no paragraph is open (a paragraph takes every line up to a blank one or a block start), so this is indented code.
-      const { e, j } = indentEnd(L, i);
+      const { e, j } = indentEnd(L, i, c0);
       U.push({ k: 'f', a: i, e, b: j, lang: '', closed: j < n, ind: 4, ic: true });
       i = j;
       continue;
@@ -517,7 +558,7 @@ export function scan(L: string[], tbl: Al | null, partial: boolean, final: boole
     if (mt & 2) {
       const fm = FNDEF.exec(l);
       if (fm) {
-        const { last, j } = itemEnd(L, i, 4, !!l.slice(fm[0].length).trim(), !!det, mt, fm[0].length);
+        const { last, j } = itemEnd(L, i, 4, !!l.slice(fm[0].length).trim(), !!det, mt, fm[0].length, c0);
         U.push({ k: 'n', a: i, e: last, b: j, lab: fm[1], fo: fm[0].length });
         i = j;
         continue;
@@ -559,8 +600,8 @@ export function scan(L: string[], tbl: Al | null, partial: boolean, final: boole
         continue;
       }
       const ord = /\d/.test(m[2]);
-      const off = itemOff(m);
-      const { last, j } = itemEnd(L, i, off, !!m[4], !!det, mt);
+      const off = itemOff(m, c0);
+      const { last, j } = itemEnd(L, i, off, !!m[4], !!det, mt, off, c0);
       U.push({ k: 'li', a: i, e: last, b: j, ord, num: ord ? parseInt(m[2], 10) : 0, off, mk: m[2].slice(-1) });
       i = j;
     } else {

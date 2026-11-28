@@ -12,6 +12,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - **This changes output:** with `renderMath` set, a formula is drawn while it streams instead of showing its tex until it closes. Your function now also gets `{ open: true }` calls with the tex so far, closed up; return early on `open` to keep the old behavior.
 
+### Fixed
+
+- A tab after a list marker, in a quote, or before a nested list item now counts to the next multiple of four columns, as in CommonMark, so tab-indented lists nest and continue as they should.
+
 ## [0.5.0] - 2026-11-22
 
 ### Changed

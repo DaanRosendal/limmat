@@ -1,4 +1,4 @@
-import { type Al, atx, BQ, cells, dedent4, LI, mathText, sameList, scan, spaces, type Unit } from './block';
+import { type Al, atx, BQ, cells, cols, cut, dedent4, LI, mathText, sameList, scan, spaces, type Unit, unquote } from './block';
 import { HTML_TAGS, type Inline, type MathOpts, parseInline } from './inline';
 import { closeTex } from './tex';
 import { safeUrl } from './url';
@@ -474,9 +474,9 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       .join('\n')
       .trimEnd();
 
-  function fenceText(u: Extract<Unit, { k: 'f' }>, L: string[]) {
+  function fenceText(u: Extract<Unit, { k: 'f' }>, L: string[], c0 = 0) {
     return L.slice(u.ic ? u.a : u.a + 1, u.closed && !u.ic ? u.e - 1 : u.e)
-      .map((x) => (u.ic ? dedent4(x) : dedent(x, u.ind)))
+      .map((x) => (u.ic ? dedent4(x, c0) : dedent(x, u.ind)))
       .join('\n');
   }
 
@@ -494,6 +494,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     hl?: Entry['hl'],
     part = false,
     lz?: boolean[],
+    c0 = 0, // the column the lines start at (see scan)
   ): Built {
     switch (u.k) {
       case 'p': {
@@ -520,7 +521,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       case 'f': {
         const lang = u.lang;
         const shown = lang.replace(UNSEEN, ''); // a bidi override in the label would reorder the text next to it
-        const text = fenceText(u, L);
+        const text = fenceText(u, L, c0);
         const wrap = h('div', cls('code'));
         const head = h('div', cls('code-head'));
         if (shown) {
@@ -548,7 +549,8 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       case 'q': {
         const el = h('blockquote');
         const rows = L.slice(u.a, u.e);
-        const inner = rows.map((x) => x.replace(/^ {0,3}> ?/, ''));
+        const inner = rows.map((x) => unquote(x, c0));
+        const qc = (c0 + (/^ {0,3}>/.exec(rows[0])?.[0].length ?? 0) + 1) % 4; // the column the quote's text starts at
         let from = 0;
         // A top-level quote whose first line is `[!NOTE]` (or TIP, IMPORTANT, WARNING, CAUTION) alone, followed by text, is an
         // alert, as on GitHub. While that is still unknown (the marker is arriving, or nothing follows it yet) it stays hidden.
@@ -560,7 +562,18 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
             from = 1;
           } else if (kind ? spec : inner.length === 1 && part && alertStart(inner[0])) from = 1;
         }
-        blocks(inner.slice(from), el, depth + 1, spec, 0, hl, part, rows.map((x, k) => !BQ.test(x) || !!lz?.[u.a + k]).slice(from));
+        blocks(
+          inner.slice(from),
+          el,
+          depth + 1,
+          spec,
+          0,
+          hl,
+          part,
+          rows.map((x, k) => !BQ.test(x) || !!lz?.[u.a + k]).slice(from),
+          undefined,
+          qc,
+        );
         return { n: el };
       }
       case 'd': {
@@ -589,8 +602,8 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       case 'li': {
         const m = LI.exec(L[u.a])!;
         // A lazy line keeps its indent: with it removed, `    - x` under a list item would turn into a nested list.
-        const lazyRow = (x: string, k: number) => (!!x.trim() && spaces(x) < u.off) || !!lz?.[u.a + 1 + k];
-        const body = [m[4] ?? '', ...L.slice(u.a + 1, u.e).map((x, k) => (lazyRow(x, k) ? x : dedent(x, u.off)))];
+        const lazyRow = (x: string, k: number) => (!!x.trim() && cols(x, c0) < u.off) || !!lz?.[u.a + 1 + k];
+        const body = [m[4] ?? '', ...L.slice(u.a + 1, u.e).map((x, k) => (lazyRow(x, k) ? x : cut(x, u.off, c0)))];
         const li = h('li');
         const tk = /^\[([ xX])\](?:[ \t]+|$)/.exec(body[0]);
         let lead: Element | undefined;
@@ -606,7 +619,18 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
           body[0] = body[0].slice(tk[0].length);
         }
         const rows = L.slice(u.a + 1, u.e);
-        const lo = blocks(body, li, depth + 1, spec, u.sep || u.inh ? 2 : 1, hl, part, [!!lz?.[u.a], ...rows.map(lazyRow)], lead);
+        const lo = blocks(
+          body,
+          li,
+          depth + 1,
+          spec,
+          u.sep || u.inh ? 2 : 1,
+          hl,
+          part,
+          [!!lz?.[u.a], ...rows.map(lazyRow)],
+          lead,
+          (c0 + u.off) % 4,
+        );
         return { n: li, lo };
       }
       case 'n': {
@@ -614,10 +638,10 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
         const li = h('li');
         li.setAttribute('id', fnId(num));
         li.setAttribute('tabindex', '-1'); // a link to the note moves focus here
-        const lazyRow = (x: string, k: number) => (!!x.trim() && spaces(x) < 4) || !!lz?.[u.a + 1 + k];
+        const lazyRow = (x: string, k: number) => (!!x.trim() && cols(x, c0) < 4) || !!lz?.[u.a + 1 + k];
         const rows = L.slice(u.a + 1, u.e);
-        const body = [L[u.a].slice(u.fo), ...rows.map((x, k) => (lazyRow(x, k) ? x : dedent(x, 4)))];
-        blocks(body, li, depth + 1, spec, 0, hl, part, [!!lz?.[u.a], ...rows.map(lazyRow)]);
+        const body = [L[u.a].slice(u.fo), ...rows.map((x, k) => (lazyRow(x, k) ? x : cut(x, 4, c0)))];
+        blocks(body, li, depth + 1, spec, 0, hl, part, [!!lz?.[u.a], ...rows.map(lazyRow)], undefined, c0);
         // A link back to each reference before it, at the end of the last paragraph, as on GitHub.
         const last = li.lastElementChild;
         const into = last?.localName === 'p' ? last : li;
@@ -712,6 +736,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     part = false,
     lz?: boolean[],
     lead?: Element,
+    c0 = 0, // the column the lines start at (see scan)
   ): boolean {
     if (depth > MAX_DEPTH) {
       const p = h('p');
@@ -720,7 +745,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       return unwrap === 2;
     }
     let ctx: Ctx = null;
-    const U = scan(L, null, part, !part, details ? (spec ? 1 : 2) : 0, part, lz, fx);
+    const U = scan(L, null, part, !part, details ? (spec ? 1 : 2) : 0, part, lz, fx, c0);
     // `unwrap` is 0 outside a list item, 1 in a tight item, and 2 in an item that is loose already. An item is loose when a blank
     // line separates two of its blocks, and the blank lines between the items of a nested list do not count.
     const loose = unwrap === 2 || (unwrap === 1 && U.some((u, i) => i + 1 < U.length && u.b > u.e && !sameList(u, U[i + 1])));
@@ -736,7 +761,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
         return inline(into, joinTrim(L.slice(u.a, u.e)), sp);
       }
       inherit(ctx, u);
-      ctx = place(parent, ctx, u, build(u, L, sp, depth, true, hl, part && u.b === L.length, lz)).ctx;
+      ctx = place(parent, ctx, u, build(u, L, sp, depth, true, hl, part && u.b === L.length, lz, c0)).ctx;
     });
     return loose;
   }

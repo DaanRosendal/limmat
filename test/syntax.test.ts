@@ -1136,3 +1136,28 @@ describe('loose lists', () => {
     for (const split of ['whole', 'char'] as const) expect(html(render('- a\n\n- - -', split))).toBe('<ul><li>a</li></ul><hr>');
   });
 });
+
+describe('tabs count to the next multiple of four columns, wherever a line is indented (#25)', () => {
+  const W = (md: string) => render(md, 'whole').innerHTML;
+  it('after a list marker, before a nested item, and on a continuation line', () => {
+    expect(W('-\tfoo\n')).toBe('<ul class="limmat-list"><li>foo</li></ul>');
+    expect(W('- a\n\t- b\n')).toBe('<ul class="limmat-list"><li>a<ul class="limmat-list"><li>b</li></ul></li></ul>');
+    expect(W(' - foo\n   - bar\n\t - baz\n')).toBe(
+      '<ul class="limmat-list"><li>foo<ul class="limmat-list"><li>bar<ul class="limmat-list"><li>baz</li></ul></li></ul></li></ul>',
+    );
+    expect(W('  - foo\n\n\tbar\n')).toBe('<ul class="limmat-list"><li><p>foo</p><p>bar</p></li></ul>');
+  });
+  it('a tab that is only partly used by a container leaves the rest of its columns', () => {
+    const q = render('>\t\tfoo\n', 'whole');
+    expect(q.querySelector('blockquote code')?.textContent).toBe('  foo');
+    const li = render('- foo\n\n\t\tbar\n', 'whole');
+    expect(li.querySelector('li > p')?.textContent).toBe('foo');
+    expect(li.querySelector('li code')?.textContent).toBe('  bar');
+  });
+  it('a tab inside a fenced code block in a list item stays a tab', () => {
+    const a = render('- x\n\n  \x60\x60\x60make\n  all:\n  \techo hi\n  \x60\x60\x60\n', 'whole');
+    expect(a.querySelector('li code')?.textContent).toBe('all:\n\techo hi');
+    const b = render('1. y\n\n   \x60\x60\x60\n   \tz\n   \x60\x60\x60\n', 'whole');
+    expect(b.querySelector('li code')?.textContent).toBe('\tz');
+  });
+});
