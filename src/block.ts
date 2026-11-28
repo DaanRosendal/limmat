@@ -85,10 +85,11 @@ interface Closer {
 }
 
 export const spaces = (l: string) => l.length - l.trimStart().length;
-/** Columns of indent at the start of `l`, whose first character is at column `c0`: a tab reaches the next multiple of four. */
-export function cols(l: string, c0 = 0): number {
+/** Columns of indent at the start of `l`, whose first character is at column `c0`: a tab reaches the next multiple of four.
+ * Counting stops at `max`, so a caller that compares with a small number never walks a long run of spaces. */
+export function cols(l: string, c0 = 0, max = 1e9): number {
   let c = c0;
-  for (let i = 0; i < l.length && (l[i] === ' ' || l[i] === '\t'); i++) c += l[i] === ' ' ? 1 : 4 - (c % 4);
+  for (let i = 0; i < l.length && c - c0 < max && (l[i] === ' ' || l[i] === '\t'); i++) c += l[i] === ' ' ? 1 : 4 - (c % 4);
   return c - c0;
 }
 /**
@@ -321,14 +322,14 @@ const dropQuote = (c: string) => c.replace(/^ {0,3}> ?/, '');
 /** The column where the content of the list item that line `l` (matched by `m`) opens starts. */
 const itemOff = (m: RegExpExecArray, c0 = 0) => {
   const k = m[1].length + m[2].length;
-  const w = m[3] ? cols(m[3], c0 + k) : 1;
+  const w = m[3] ? cols(m[3], c0 + k, 5) : 1;
   return k + (!m[4] || w > 4 ? 1 : w);
 };
 function step(s: Last, c: string, det: boolean, mt: number): void {
   let k = 0;
   for (; k < s.pre.length; k++) {
     const w = s.pre[k];
-    if (w === 0 ? !BQ.test(c) : cols(c) < w) break;
+    if (w === 0 ? !BQ.test(c) : cols(c, 0, w) < w) break;
     c = w === 0 ? dropQuote(c) : cut(c, w);
   }
   if (k < s.pre.length) {
@@ -432,7 +433,7 @@ function itemEnd(
   for (; j < n; j++) {
     const x = L[j];
     if (fe) {
-      if (x.trim() && cols(x, c0) < off) break; // the item ended, and its fence with it
+      if (x.trim() && cols(x, c0, off) < off) break; // the item ended, and its fence with it
       if (fe.test(x)) {
         fe = null;
         s.para = false;
@@ -448,7 +449,7 @@ function itemEnd(
       s.fe = null;
       continue;
     }
-    if (cols(x, c0) >= off) {
+    if (cols(x, c0, off) >= off) {
       const xs = cut(x, off, c0);
       const f = fence(xs);
       const mo = f || !(mt & 1) ? null : mathOpen(xs);

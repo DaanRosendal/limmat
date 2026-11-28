@@ -602,7 +602,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       case 'li': {
         const m = LI.exec(L[u.a])!;
         // A lazy line keeps its indent: with it removed, `    - x` under a list item would turn into a nested list.
-        const lazyRow = (x: string, k: number) => (!!x.trim() && cols(x, c0) < u.off) || !!lz?.[u.a + 1 + k];
+        const lazyRow = (x: string, k: number) => (!!x.trim() && cols(x, c0, u.off) < u.off) || !!lz?.[u.a + 1 + k];
         const body = [m[4] ?? '', ...L.slice(u.a + 1, u.e).map((x, k) => (lazyRow(x, k) ? x : cut(x, u.off, c0)))];
         const li = h('li');
         const tk = /^\[([ xX])\](?:[ \t]+|$)/.exec(body[0]);
@@ -638,7 +638,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
         const li = h('li');
         li.setAttribute('id', fnId(num));
         li.setAttribute('tabindex', '-1'); // a link to the note moves focus here
-        const lazyRow = (x: string, k: number) => (!!x.trim() && cols(x, c0) < 4) || !!lz?.[u.a + 1 + k];
+        const lazyRow = (x: string, k: number) => (!!x.trim() && cols(x, c0, 4) < 4) || !!lz?.[u.a + 1 + k];
         const rows = L.slice(u.a + 1, u.e);
         const body = [L[u.a].slice(u.fo), ...rows.map((x, k) => (lazyRow(x, k) ? x : cut(x, 4, c0)))];
         blocks(body, li, depth + 1, spec, 0, hl, part, [!!lz?.[u.a], ...rows.map(lazyRow)], undefined, c0);
