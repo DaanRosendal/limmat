@@ -1,5 +1,6 @@
 import { type Al, atx, BQ, cells, dedent4, LI, mathText, sameList, scan, spaces, type Unit } from './block';
 import { HTML_TAGS, type Inline, type MathOpts, parseInline } from './inline';
+import { closeTex } from './tex';
 import { safeUrl } from './url';
 
 export interface Options {
@@ -30,10 +31,13 @@ export interface Options {
    * Turns on math: `\(x\)`, `\[x\]`, `$x$`, and `$$x$$` become formulas, and so does text between a line that is only `$$` (or `\\[`) and a line that ends with `$$` (or `\\]`), or a `\\begin{cases}`-style environment on its own lines. Called once for each finished
    * formula with a box, the tex (trimmed, without delimiters), and `{ display }`. Fill the box with your math library's output (KaTeX, MathJax, Temml): it holds the tex as text until you replace its content,
    * and it is on the page when you are called. The function may return a promise, and the box is kept while the text grows, so a late result lands in the right place. A throw or a rejection leaves the tex as text.
-   * It is not called for a formula that is still open (the tex shows as plain text, and a `$` that has not closed yet shows as a `$`), for a formula over 2000 characters, or past 200 formulas or 20000 characters of tex in one message.
+   * While a formula is still arriving, it is also called with `{ display, open: true }` after each re-render, with the tex so far and its open braces, `\\left`, and `\\begin` closed, and a fresh box that is not on the page:
+   * what you draw there replaces the box's content once you return (or your promise resolves), and a throw, a rejection, or an empty box keeps the last drawing, or the tex as text. A promise that has not settled gets the newest tex next, not every one in between.
+   * Throw on a parse error rather than draw one, or skip calls with `open` set. Before anything is drawn, the open formula shows its tex as text, and a `$` that has not closed yet shows as a `$`.
+   * It is not called for a formula over 2000 characters, or past 200 formulas or 20000 characters of tex in one message.
    * Without this option math is plain text. limmat does not check what the function builds (see SECURITY.md), and `limmat/server` does not run it. `limmat/katex` provides one for KaTeX, and docs/math.md (https://github.com/DaanRosendal/limmat/blob/master/docs/math.md) has recipes for other libraries.
    */
-  renderMath?: (el: HTMLElement, tex: string, info: { display: boolean }) => void | Promise<void>;
+  renderMath?: (el: HTMLElement, tex: string, info: { display: boolean; open?: boolean }) => void | Promise<void>;
   /** With `renderMath` set, `$x^2$` is math: no space just inside the dollars, and a closing `$` after a number is not followed by a digit, so prices like `$5 and $10` stay text. Default true. false keeps `$$x$$` and the backslash forms and leaves a single `$` alone. */
   singleDollarMath?: boolean;
   /** Minimum ms between re-renders of the open block. Default 50. 0 renders on every write. Non-finite values use the default. */
@@ -206,6 +210,21 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
   let mq: [HTMLElement, string, boolean][] = []; // boxes whose hook has not been called yet: it runs once the blocks are on the page
   let mathN = 0;
   let mathChars = 0;
+  // The boxes of formulas that are still open. Each is drawn from its partial tex after every flush, keeps its last drawing while a
+  // newer prefix fails, and is handed on when the block is rebuilt: to the same formula grown longer, or to it once it has closed.
+  interface Live {
+    tex: string; // the tex the box stands for, as shown
+    asked: string; // the tex last handed to the hook
+    want: string | null; // a newer tex, waiting for a pending call to settle
+    busy: boolean;
+    drawn: boolean;
+    done: boolean; // closed: the box now belongs to the finished formula
+    disp: boolean;
+    block: boolean;
+  }
+  const live = new WeakMap<HTMLElement, Live>();
+  let oq: [HTMLElement, string][] = []; // open boxes to draw once the blocks are on the page
+  let openPool: HTMLElement[] | null = null; // the open boxes in the blocks that sync() is rebuilding, in document order
 
   const h = (tag: string, c?: string, text?: string) => {
     const e = doc.createElement(tag);
@@ -217,26 +236,78 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
   const plain = (ns: Inline[]): string =>
     ns.map((n) => (n.k === 't' || n.k === 'c' || n.k === 'a' || n.k === 'm' ? n.s : n.k === 'br' ? ' ' : plain(n.kids))).join('');
 
+  const mathCls = (disp: boolean, open: boolean) =>
+    cls('math') + (disp ? ` ${cls('math-display')}` : '') + (open ? ` ${cls('math-open')}` : '');
+
   /**
-   * The box for one formula. An open one (`hooked` false) is plain text. A finished one holds its tex as text and is queued for the
-   * hook, unless it is over a limit, and it is kept in the pool so a rebuilt block gets the same box back, with its result or its pending call.
+   * The box for one formula. A finished one (`hooked`) holds its tex as text and is queued for the hook, unless it is over a limit,
+   * and it is kept in the pool so a rebuilt block gets the same box back, with its result or its pending call. An open one shows its
+   * tex as text and is queued to be drawn from `src` (its tex, with an environment's `\begin` line), and it keeps the box it had
+   * when the formula was shorter. A finished formula takes over the drawn box of the open one it grew from, so the last partial
+   * drawing stays until the hook's result lands.
    */
-  function mathBox(tex: string, disp: boolean, hooked: boolean, block: boolean): HTMLElement {
+  function mathBox(tex: string, disp: boolean, hooked: boolean, block: boolean, src = tex): HTMLElement {
     const key = `${disp ? 1 : 0}${block ? 'b' : 'i'}\n${tex}`;
     if (hooked) {
       const kept = mathPool?.get(key)?.shift();
       if (kept) return kept;
     }
-    const el = h(
-      block ? 'div' : 'span',
-      cls('math') + (disp ? ` ${cls('math-display')}` : '') + (hooked ? '' : ` ${cls('math-open')}`),
-      tex,
-    );
+    let el: HTMLElement | undefined;
+    const at = openPool
+      ? openPool.findIndex((b) => {
+          const s = live.get(b)!;
+          return s.disp === disp && s.block === block && tex.startsWith(s.tex) && (s.drawn || !hooked);
+        })
+      : -1;
+    if (at >= 0) el = openPool!.splice(at, 1)[0];
     if (hooked) {
+      const took = !!el;
+      if (el) {
+        live.get(el)!.done = true;
+        el.className = mathCls(disp, false);
+      } else el = h(block ? 'div' : 'span', mathCls(disp, false), tex);
       mathKeys.set(el, key);
       if (tex.length <= MAX_TEX && ++mathN <= MAX_SPANS && (mathChars += tex.length) <= MAX_TEX_TOTAL) mq.push([el, tex, disp]);
+      else if (took) el.textContent = tex; // over a limit: the tex as text, in place of the partial drawing
+      return el;
     }
+    const fits = tex.length <= MAX_TEX && mathN < MAX_SPANS && mathChars + tex.length <= MAX_TEX_TOTAL;
+    if (el) {
+      const s = live.get(el)!;
+      s.tex = tex;
+      if (!s.drawn) el.textContent = tex;
+    } else {
+      el = h(block ? 'div' : 'span', mathCls(disp, true), tex);
+      live.set(el, { tex, asked: '', want: null, busy: false, drawn: false, done: false, disp, block });
+    }
+    if (fits && tex.trim()) oq.push([el, src]);
     return el;
+  }
+
+  /** Draw an open formula from its partial tex in a box that is not on the page, and move the drawing in only if it worked. */
+  function drawOpen(el: HTMLElement, s: Live, tex: string) {
+    const scratch = h(s.block ? 'div' : 'span');
+    const keep = () => {
+      if (s.done || dead || !scratch.firstChild) return; // closed meanwhile, or the hook drew nothing (it skips open formulas)
+      el.replaceChildren(...Array.from(scratch.childNodes));
+      if (!s.drawn) el.className = mathCls(s.disp, false);
+      s.drawn = true;
+    };
+    let r: void | Promise<void>;
+    try {
+      r = o.renderMath!(scratch, closeTex(tex), { display: s.disp, open: true });
+    } catch {
+      return; // the last drawing stays
+    }
+    if (r && typeof r.then === 'function') {
+      s.busy = true; // one call at a time per box: a slow library gets the newest tex next, not every one in between
+      r.then(keep, () => {}).then(() => {
+        s.busy = false;
+        const w = s.want;
+        s.want = null;
+        if (w !== null && !s.done && !dead) drawOpen(el, s, w);
+      });
+    } else keep();
   }
 
   function runMath() {
@@ -251,6 +322,15 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       } catch {
         fail(el, tex); // drop whatever the hook wrote before it threw
       }
+    }
+    const open = oq;
+    oq = [];
+    for (const [el, tex] of open) {
+      const s = live.get(el)!;
+      if (dead || s.done || tex === s.asked) continue;
+      s.asked = tex;
+      if (s.busy) s.want = tex;
+      else drawOpen(el, s, tex);
     }
   }
 
@@ -380,7 +460,8 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
           inline(el, joinTrim(L.slice(u.a, u.e)), false);
           return { n: el };
         }
-        return { n: mathBox(mathText(u, L, part), true, u.closed, true) };
+        const tex = mathText(u, L, part);
+        return { n: mathBox(tex, true, u.closed, true, u.op[1] === 'b' ? `${u.op}\n${tex}` : tex) };
       }
       case 'f': {
         const lang = u.lang;
@@ -646,15 +727,17 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     const toggled: (boolean | null)[] = []; // per removed <details>, the state the reader left it in, or null if untouched
     const pool = new Map<string, HTMLElement[]>();
     const mpool = new Map<string, HTMLElement[]>();
+    const opool: HTMLElement[] = [];
     for (const old of tail.splice(p)) {
       for (const im of old.node.querySelectorAll('img')) {
         const k = imgKey(im);
         pool.set(k, [...(pool.get(k) ?? []), im]);
       }
       if (mathOn)
-        for (const b of [old.node, ...Array.from(old.node.querySelectorAll('span')), ...Array.from(old.node.querySelectorAll('div'))]) {
+        for (const b of [old.node, ...Array.from(old.node.querySelectorAll('span, div'))] as HTMLElement[]) {
           const k = mathKeys.get(b);
-          if (k) mpool.set(k, [...(mpool.get(k) ?? []), b as HTMLElement]);
+          if (k) mpool.set(k, [...(mpool.get(k) ?? []), b]);
+          else if (live.get(b)?.done === false) opool.push(b);
         }
       for (const d of old.node.tagName === 'DETAILS' ? [old.node] : Array.from(old.node.querySelectorAll('details')))
         toggled.push(d.hasAttribute('open') !== opened.has(d) ? d.hasAttribute('open') : null);
@@ -663,8 +746,10 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     }
     const outerPool = imgPool;
     const outerMath = mathPool;
+    const outerOpen = openPool;
     imgPool = pool;
     mathPool = mpool;
+    openPool = opool;
     for (let i = p; i < U.length; i++) {
       const u = U[i];
       const hl: Entry['hl'] = [];
@@ -697,6 +782,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     }
     imgPool = outerPool;
     mathPool = outerMath;
+    openPool = outerOpen;
     if (toggled.some((x) => x !== null)) {
       let k = 0;
       for (const t of tail.slice(p))
@@ -870,6 +956,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       held = '';
       top = mkSt();
       mq = [];
+      oq = [];
       mathN = mathChars = 0;
       ended = false;
       lastRun = -Infinity;

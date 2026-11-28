@@ -17,7 +17,7 @@ Streaming markdown for LLM chat. Half-typed syntax like `[docs](https://example`
 - **Predictable.** However the text is cut into chunks, the page ends up the same as rendering it all at once.
 - **Safe.** It builds DOM nodes, never HTML strings, so hostile text stays text. Remote images load by default, so limit them with `images` (see [Safety](#safety)).
 - **Any framework.** Ready-made components for React, Vue, Svelte, and Solid. Angular and plain JavaScript take any DOM element.
-- **Small and fast.** 13.7 kB gzip and no dependencies ([how it compares](#how-it-compares)). A 100 KB reply streamed in small chunks takes about 20 ms in total in Chromium.
+- **Small and fast.** 15.4 kB gzip and no dependencies ([how it compares](#how-it-compares)). A 100 KB reply streamed in small chunks takes about 20 ms in total in Chromium.
 
 ## Install and usage
 
@@ -193,7 +193,7 @@ Pass options as the second argument to `createRenderer`. All are optional, and t
 | `images` | `true` | Allowed image origins, like `['https://cdn.example.com']`, or `false` to show "Image not shown: alt text" instead. See [Safety](#safety). |
 | `html` | `true` | Which safe tags become elements, like `<kbd>` and `<details>`: `true` for all, a list to keep only some, or `false` to show them as text (except `<br>`). |
 | `highlight` | none | `(el, code, lang) => void`, called for each finished code block. `limmat/highlight` provides one. It can also draw diagrams ([mermaid recipe](https://github.com/DaanRosendal/limmat/blob/master/docs/mermaid.md)). |
-| `renderMath` | none | `(el, tex, { display }) => void`, called once for each finished formula: `\(x\)`, `\[x\]`, `$$x$$`, and `$x$`. Fill `el` with your math library's output. It may return a promise. `limmat/katex` provides one. Without it, math stays text. |
+| `renderMath` | none | `(el, tex, { display, open }) => void`, called once for each finished formula (`\(x\)`, `\[x\]`, `$$x$$`, and `$x$`), and with `open: true` while one is still arriving. Fill `el` with your math library's output. It may return a promise. `limmat/katex` provides one. Without it, math stays text. |
 | `singleDollarMath` | `true` | With `renderMath` set, `$x^2$` is math, and prices like `$5 and $10` stay text. `false` keeps math to `\(x\)`, `\[x\]`, and `$$x$$`. |
 | `onLinkClick` | none | `(href, event) => boolean`. Return `true` to handle the click yourself. |
 | `isInternalPath` | all paths | `(path) => boolean`. Decides which site paths like `/docs/x` become links. Check the whole path. |

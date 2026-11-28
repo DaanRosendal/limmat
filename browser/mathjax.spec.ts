@@ -132,7 +132,8 @@ for (const policy of [undefined, LOOSE]) {
       w.write(doc);
       w.end();
       const until = Date.now() + 20000;
-      while (Date.now() < until && (window.drawn(out) < 4 || window.drawn(whole) < 4)) await wait(50);
+      // A finished formula keeps its last partial drawing until MathJax answers, so wait for the two pages to agree.
+      while (Date.now() < until && (window.drawn(whole) < 4 || window.shape(out) !== window.shape(whole))) await wait(50);
       const containers = Array.from(out.querySelectorAll('mjx-container'));
       return {
         leaks,
@@ -190,6 +191,33 @@ test('the kept box is filled when MathJax answers late, and stays while the text
   expect(r.same).toBe(true);
   expect(r.calls).toBe(1);
   expect(r.filled).toBe(true);
+  expect(problems).toEqual([]);
+});
+
+test('an open formula is drawn by MathJax while it streams, and the finished one replaces it in the same box', async ({ page }) => {
+  const { problems } = await open(page, SAFE);
+  await page.evaluate(PAGE);
+  const r = await page.evaluate(async () => {
+    const { createRenderer, hook } = await window.setup();
+    const out = document.getElementById('out') as HTMLElement;
+    const wait = (ms: number) => new Promise((res) => setTimeout(res, ms));
+    const md = createRenderer(out, { renderMath: hook, throttleMs: 0 });
+    md.write('a $$\\frac{x}{');
+    const box = out.querySelector('.limmat-math');
+    let until = Date.now() + 20000;
+    while (Date.now() < until && !box?.querySelector('svg')) await wait(50);
+    const open = box?.querySelector('[data-latex]')?.getAttribute('data-latex');
+    const pending = box?.classList.contains('limmat-math-open');
+    md.write('2}$$ b');
+    md.end();
+    until = Date.now() + 20000;
+    while (Date.now() < until && !window.shape(out).includes('[math \\frac{x}{2}]')) await wait(50);
+    return { open, pending, shape: window.shape(out), same: out.querySelector('.limmat-math') === box };
+  });
+  expect(r.open).toBe('\\frac{x}{}');
+  expect(r.pending).toBe(false);
+  expect(r.shape).toBe('<p>a <span class="limmat-math limmat-math-display">[math \\frac{x}{2}]</span> b</p>');
+  expect(r.same).toBe(true);
   expect(problems).toEqual([]);
 });
 

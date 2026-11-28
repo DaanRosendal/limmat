@@ -21,7 +21,7 @@ createRenderer(el, { renderMath: katexMath(katex) });
 | a line with only `$$` (or `\[`), the tex, and a line that ends with `$$` (or `\]`) | display math as a block. The tex can hold blank lines and lines that start like markdown (`- x`, `---`). |
 | a `\begin{aligned}` (or `cases`, `matrix`, `pmatrix`, and so on) line, through its `\end{...}` line | display math as a block, with no delimiters around it |
 
-A formula inside a code span or fence is code. A `\$` is a dollar sign. While a formula is still arriving, the reader sees its tex as plain text without the delimiters, and a single `$` that has not closed yet shows as a `$`, unless a backslash follows it (`$\alpha`, `$\$5`), which a price never does, so it shows like the others. A formula that never closes is text when the message ends: `\(` and `\[` keep their usual markdown meaning (`(` and `[`), and a block that never closes shows its lines as a paragraph. An unclosed block holds the rest of the message until it closes, like an open code fence.
+A formula inside a code span or fence is code. A `\$` is a dollar sign. While a formula is still arriving, it is drawn from the tex so far (see below), and until something is drawn the reader sees its tex as plain text without the delimiters. A single `$` that has not closed yet shows as a `$`, unless a backslash follows it (`$\alpha`, `$\$5`), which a price never does, so it is treated like the others. A formula that never closes is text when the message ends: `\(` and `\[` keep their usual markdown meaning (`(` and `[`), and a block that never closes shows its lines as a paragraph. An unclosed block holds the rest of the message until it closes, like an open code fence.
 
 Known limits:
 
@@ -32,9 +32,13 @@ Known limits:
 
 ## What your function gets
 
-`renderMath(el, tex, { display })` is called once per finished formula. `el` is a box that is on the page and holds the tex as text: replace its content. The function may return a promise, and the box stays while the message grows, so a library that loads late fills the right box. If it throws or rejects, the box shows the tex as text.
+`renderMath(el, tex, { display })` is called once per finished formula. `el` is a box that is on the page and holds the tex as text (or the last drawing of the formula while it was open): replace its content. The function may return a promise, and the box stays while the message grows, so a library that loads late fills the right box. If it throws or rejects, the box shows the tex as text.
 
-It is not called for a formula that is still open, over 2000 characters, or past the 200th formula or 20000 characters of tex in one message (those stay text). limmat does not check what your function builds (see [SECURITY.md](https://github.com/DaanRosendal/limmat/blob/master/SECURITY.md)), and `limmat/server` does not call it.
+While a formula is still arriving, the function is also called with `{ display, open: true }` after each re-render (at most every `throttleMs`). The tex is the formula so far, closed up so that a library can parse it: open braces, `\left`, `\begin{env}`, and `\sqrt[` are closed, a missing argument becomes `{}` (`\frac{a}{` gives `\frac{a}{}`), and a command typed halfway at the end (`\alph`) or a trailing `&` or `\\` is left out. `el` is then a fresh box that is not on the page: what you draw there replaces the formula's box once you return or your promise resolves. A throw, a rejection, or an empty box keeps the last drawing (or the tex as text, before the first one), so the formula never flickers back to raw tex. A promise that has not settled yet gets the newest tex next, not every prefix in between, so a slow library is not flooded. When the formula closes, the same box gets the finished call.
+
+Throw on a parse error instead of drawing one (all three recipes below do), or a half-written formula can show an error message for a moment. To keep the old behavior, return early when `open` is set.
+
+It is not called for a formula over 2000 characters, or past the 200th formula or 20000 characters of tex in one message (those stay text). limmat does not check what your function builds (see [SECURITY.md](https://github.com/DaanRosendal/limmat/blob/master/SECURITY.md)), and `limmat/server` does not call it.
 
 ## KaTeX
 

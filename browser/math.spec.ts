@@ -195,6 +195,65 @@ test('hostile formulas make no request and run nothing', async ({ page }) => {
   expect(dialog).toBe(false);
 });
 
+test('an open formula is drawn with KaTeX while it streams, keeps its box, and never goes back to its tex', async ({ page }) => {
+  const { problems } = await open(page, STRICT);
+  const r = await page.evaluate(async () => {
+    const { createRenderer, katexMath, katex } = (window as unknown as { kit: Kit }).kit;
+    const out = document.getElementById('out') as HTMLElement;
+    const md = createRenderer(out, { renderMath: katexMath(katex), throttleMs: 0 });
+    const doc =
+      'Density: $$\\frac{1}{\\sqrt{2\\pi\\sigma^2}} \\exp\\left( -\\frac{(x-\\mu)^2}{2\\sigma^2} \\right)$$ and \\(\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}\\) done';
+    // Where each formula's tex starts and its closer ends: a formula is open while the text written ends between the two.
+    const s1 = doc.indexOf('$$') + 2;
+    const e1 = doc.indexOf('$$', s1) + 2;
+    const s2 = doc.indexOf('\\(') + 2;
+    const e2 = doc.indexOf('\\)') + 2;
+    let open = 0;
+    let drawn = 0;
+    let back = 0;
+    let moved = 0;
+    let first: Element | null = null;
+    let was = false;
+    for (let w = 1; w <= doc.length; w++) {
+      md.write(doc[w - 1]);
+      const boxes = out.querySelectorAll('.limmat-math');
+      if (boxes[0]) {
+        if (first && boxes[0] !== first) moved++;
+        first = boxes[0];
+      }
+      if (w === s2) was = false;
+      if (!((w > s1 && w < e1) || (w > s2 && w < e2))) continue;
+      const box = boxes[w < e1 ? 0 : 1];
+      if (!box) continue; // no tex to draw yet
+      open++;
+      if (box.querySelector('.katex') && !box.classList.contains('limmat-math-open')) {
+        drawn++;
+        was = true;
+      } else if (was) back++;
+    }
+    md.end();
+    const katexes = Array.from(out.querySelectorAll('.katex'));
+    return {
+      open,
+      drawn,
+      back,
+      moved,
+      errors: out.querySelectorAll('.katex-error').length,
+      count: katexes.length,
+      sized: katexes.every((k) => k.getBoundingClientRect().width > 0),
+      csp: (window as unknown as { csp: string[] }).csp,
+    };
+  });
+  expect(r.drawn / r.open).toBeGreaterThan(0.9);
+  expect(r.back).toBe(0);
+  expect(r.moved).toBe(0);
+  expect(r.errors).toBe(0);
+  expect(r.count).toBe(2);
+  expect(r.sized).toBe(true);
+  expect(r.csp).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
 test('the same hook draws formulas with Temml (MathML), under a strict CSP', async ({ page }) => {
   const { problems } = await open(page, STRICT);
   const r = await page.evaluate(async (doc) => {

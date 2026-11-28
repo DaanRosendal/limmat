@@ -45,6 +45,33 @@ describe('limmat/katex with the real KaTeX', () => {
     expect(render(md, 7, on).innerHTML).toBe(render(md, 'whole', on).innerHTML);
   });
 
+  it('draws every prefix of an open formula from the first character, and never goes back to its tex', () => {
+    const tex = [
+      '\\mathcal{L}(\\theta) = -\\frac{1}{N} \\sum_{i=1}^{N} \\left[ y_i \\log \\hat{y}_i + (1 - y_i) \\log (1 - \\hat{y}_i) \\right]',
+      '\\text{Attention}(Q, K, V) = \\operatorname{softmax}\\left(\\frac{QK^\\top}{\\sqrt{d_k}}\\right) V',
+      '\\begin{aligned} f(x) &= (x+1)^2 \\\\ &= x^2 + 2x + 1 \\end{aligned}',
+      'f(n) = \\begin{cases} n/2 & \\text{if } n \\text{ is even} \\\\ 3n+1 & \\text{otherwise} \\end{cases}',
+    ];
+    for (const t of tex) {
+      const root = document.createElement('div');
+      const r = createRenderer(root, { ...on, throttleMs: 0 });
+      r.write('a \\[');
+      let drawn = 0;
+      for (let i = 0; i < t.length; i++) {
+        r.write(t[i]);
+        const box = root.querySelector('.limmat-math');
+        if (!box?.querySelector('.katex')) {
+          expect(drawn, `went back to text at ${JSON.stringify(t.slice(0, i + 1))}`).toBe(0);
+          continue;
+        }
+        drawn++;
+        expect(box.classList.contains('limmat-math-open')).toBe(false);
+      }
+      expect(drawn).toBeGreaterThan(t.length - 3);
+      expect(root.querySelector('.katex-error')).toBeNull();
+    }
+  });
+
   it('a formula KaTeX cannot parse stays as its tex, not a red error', () => {
     const root = R('a $\\frac{$ b and $\\unknownmacro$ c');
     const b = boxes(root);

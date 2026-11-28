@@ -12,6 +12,8 @@ const stub: NonNullable<Options['renderMath']> = (el, tex, { display }) => {
   el.textContent = `${display ? 'D' : 'I'}[${tex}]`;
 };
 const on: Options = { renderMath: stub };
+// Skips open formulas, so the streaming tables below show what a reader sees before anything is drawn.
+const closedOnly: NonNullable<Options['renderMath']> = (el, tex, info) => (info.open ? undefined : stub(el, tex, info));
 const R = (md: string, o: Options = {}) => html(render(md, 'whole', { ...on, ...o }));
 const O = (md: string, o: Options = {}) => html(renderOpen(md, { ...on, ...o }));
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -113,7 +115,7 @@ describe('options', () => {
   });
 });
 
-describe('inline math while streaming', () => {
+describe('inline math while streaming, before anything is drawn', () => {
   const open: [string, string, string][] = [
     ['an open parenthesis shows its tex without the delimiter', 'a \\(x^2', '<p>a <span>x^2</span></p>'],
     ['an open parenthesis with nothing after it shows nothing', 'a \\(', '<p>a </p>'],
@@ -141,7 +143,7 @@ describe('inline math while streaming', () => {
     ['a digit opener does not close before a digit', 'a $5x$7', '<p>a $5x$7</p>'],
     ['a closed parenthesis formula renders', 'a \\(x\\)', '<p>a <span>I[x]</span></p>'],
   ];
-  for (const [name, md, out] of open) it(name, () => expect(O(md)).toBe(out));
+  for (const [name, md, out] of open) it(name, () => expect(O(md, { renderMath: closedOnly })).toBe(out));
 
   it('a single dollar followed by a backslash that never closes is literal text when the message ends', () => {
     expect(R('a $\\alpha + b')).toBe('<p>a $\\alpha + b</p>');
@@ -150,8 +152,9 @@ describe('inline math while streaming', () => {
 
   it('the finished text closes a digit opener at the end', () => expect(R('a $5x$')).toBe('<p>a <span>I[5x]</span></p>'));
 
-  it('an open formula is a pending box and a closed one is the hook box', () => {
-    expect(renderOpen('a \\(x', on).innerHTML).toBe('<p>a <span class="limmat-math limmat-math-open">x</span></p>');
+  it('an open formula is a pending box until it is drawn, and a closed one is the hook box', () => {
+    expect(renderOpen('a \\(x', { renderMath: closedOnly }).innerHTML).toBe('<p>a <span class="limmat-math limmat-math-open">x</span></p>');
+    expect(renderOpen('a \\(x', on).innerHTML).toBe('<p>a <span class="limmat-math">I[x]</span></p>');
     expect(renderOpen('a \\(x\\)', on).innerHTML).toBe('<p>a <span class="limmat-math">I[x]</span></p>');
     expect(renderOpen('a $$x$$', on).innerHTML).toBe('<p>a <span class="limmat-math limmat-math-display">D[x]</span></p>');
   });
@@ -216,7 +219,7 @@ describe('math environments without delimiters', () => {
   });
 });
 
-describe('block math while streaming', () => {
+describe('block math while streaming, before anything is drawn', () => {
   const open: [string, string, string][] = [
     ['an open block shows its text', '$$\nx = ', '<div>x =</div>'],
     ['an open block with nothing in it yet', '$$', '<div></div>'],
@@ -233,19 +236,172 @@ describe('block math while streaming', () => {
     ['a backslash word that is not an environment shows', 'before\n\\bar', '<p>before\n\\bar</p>'],
     ['the text before an open block stays', 'Intro\n$$\nx', '<p>Intro</p><div>x</div>'],
   ];
-  for (const [name, md, out] of open) it(name, () => expect(O(md)).toBe(out));
+  for (const [name, md, out] of open) it(name, () => expect(O(md, { renderMath: closedOnly })).toBe(out));
 
-  it('an open block is a pending box, a closed one the hook box', () => {
-    expect(renderOpen('$$\nx', on).innerHTML).toBe('<div class="limmat-math limmat-math-display limmat-math-open">x</div>');
+  it('an open block is a pending box until it is drawn, a closed one the hook box', () => {
+    expect(renderOpen('$$\nx', { renderMath: closedOnly }).innerHTML).toBe(
+      '<div class="limmat-math limmat-math-display limmat-math-open">x</div>',
+    );
+    expect(renderOpen('$$\nx', on).innerHTML).toBe('<div class="limmat-math limmat-math-display">D[x]</div>');
     expect(renderOpen('$$\nx\n$$\n', on).innerHTML).toBe('<div class="limmat-math limmat-math-display">D[x]</div>');
   });
 });
 
+describe('open formulas are drawn while they stream', () => {
+  const drawn: [string, string, string][] = [
+    ['an open parenthesis is drawn from its tex so far', 'a \\(x^2', '<p>a <span>I[x^2]</span></p>'],
+    ['open braces are closed and a missing argument is empty', 'a \\(\\frac{1}{', '<p>a <span>I[\\frac{1}{}]</span></p>'],
+    ['a half-typed command is left out', 'a \\(x + \\alp', '<p>a <span>I[x +]</span></p>'],
+    ['a dangling superscript gets an empty argument', 'a $$x^', '<p>a <span>D[x^{}]</span></p>'],
+    ['a left delimiter is closed', 'a \\[\\left( x', '<p>a <span>D[\\left( x\\right.]</span></p>'],
+    ['an open single dollar after a backslash is drawn', 'a $\\alpha + b', '<p>a <span>I[\\alpha + b]</span></p>'],
+    ['a single dollar that may be a price is not', 'a $x^2', '<p>a $x^2</p>'],
+    ['an open block', '$$\nx = \\sqrt{', '<div>D[x = \\sqrt{}]</div>'],
+    [
+      'an open environment is drawn with its begin line, and closed',
+      '\\begin{cases}\na & 1 \\\\',
+      '<div>D[\\begin{cases}\na &amp; 1\\end{cases}]</div>',
+    ],
+    ['an open block with nothing in it yet is not drawn', '$$', '<div></div>'],
+  ];
+  for (const [name, md, out] of drawn) it(name, () => expect(O(md)).toBe(out));
+
+  it('a drawn open formula loses the open class', () => {
+    expect(renderOpen('a \\(x', on).innerHTML).toBe('<p>a <span class="limmat-math">I[x]</span></p>');
+  });
+
+  it('a prefix the hook cannot draw keeps the last drawing', () => {
+    const picky: NonNullable<Options['renderMath']> = (el, tex, info) => {
+      if (tex.includes('!')) throw new Error('parse error');
+      stub(el, tex, info);
+    };
+    const { root, r } = mk({ renderMath: picky });
+    r.write('a \\(x');
+    expect(html(root)).toBe('<p>a <span>I[x]</span></p>');
+    r.write(' + !');
+    expect(html(root)).toBe('<p>a <span>I[x]</span></p>');
+    r.write('y');
+    expect(html(root)).toBe('<p>a <span>I[x]</span></p>');
+    r.write('\\) b');
+    expect(html(root)).toBe('<p>a <span>x + !y</span> b</p>'); // a finished formula that fails shows its tex, as before
+  });
+
+  it('a hook that throws on every open formula shows the tex as text', () => {
+    const { root, r } = mk({
+      renderMath: (el, tex, info) => {
+        if (info.open) throw new Error('no');
+        stub(el, tex, info);
+      },
+    });
+    r.write('a \\(x');
+    expect(root.innerHTML).toBe('<p>a <span class="limmat-math limmat-math-open">x</span></p>');
+  });
+
+  it('keeps one box while the formula grows, and the finished formula takes it over', () => {
+    const { root, r } = mk({ renderMath: stub });
+    r.write('a \\(x');
+    const box = root.querySelector('.limmat-math');
+    r.write(' + y');
+    expect(root.querySelector('.limmat-math')).toBe(box);
+    r.write('\\) and *more');
+    expect(root.querySelector('.limmat-math')).toBe(box);
+    expect(root.innerHTML).toBe('<p>a <span class="limmat-math">I[x + y]</span> and <em>more</em></p>');
+  });
+
+  it('an open block keeps its box when it closes', () => {
+    const { root, r } = mk({ renderMath: stub });
+    r.write('$$\nx');
+    const box = root.querySelector('.limmat-math');
+    r.write('\n$$\nafter');
+    expect(root.querySelector('.limmat-math')).toBe(box);
+    expect(html(root)).toBe('<div>D[x]</div><p>after</p>');
+  });
+
+  it('is not called again while the open tex stays the same', () => {
+    let n = 0;
+    const { r } = mk({
+      renderMath: (el, tex, info) => {
+        n++;
+        stub(el, tex, info);
+      },
+    });
+    r.write('a \\(x');
+    r.write(' ');
+    r.write('\\');
+    expect(n).toBe(1);
+  });
+
+  it('a slow hook gets one call at a time, then the newest tex', async () => {
+    const calls: string[] = [];
+    const pending: (() => void)[] = [];
+    const { root, r } = mk({
+      renderMath: (el, tex, info) => {
+        calls.push(tex);
+        return new Promise<void>((res) => {
+          pending.push(() => {
+            stub(el, tex, info);
+            res();
+          });
+        });
+      },
+    });
+    r.write('a \\(x');
+    r.write('y');
+    r.write('z');
+    expect(calls).toEqual(['x']);
+    expect(html(root)).toBe('<p>a <span>xyz</span></p>');
+    pending.shift()!();
+    await tick();
+    expect(html(root)).toBe('<p>a <span>I[x]</span></p>');
+    expect(calls).toEqual(['x', 'xyz']);
+    pending.shift()!();
+    await tick();
+    expect(html(root)).toBe('<p>a <span>I[xyz]</span></p>');
+  });
+
+  it('a slow open drawing that lands after the formula closed does not replace the finished one', async () => {
+    const pending: (() => void)[] = [];
+    const { root, r } = mk({
+      renderMath: (el, tex, info) => {
+        if (!info.open) return stub(el, tex, info);
+        return new Promise<void>((res) => {
+          pending.push(() => {
+            el.textContent = 'LATE';
+            res();
+          });
+        });
+      },
+    });
+    r.write('a \\(x');
+    r.write('\\)');
+    expect(html(root)).toBe('<p>a <span>I[x]</span></p>');
+    for (const p of pending) p();
+    await tick();
+    expect(html(root)).toBe('<p>a <span>I[x]</span></p>');
+  });
+
+  it('an open formula over 2000 characters is not drawn, and a drawn one that closes over it shows its tex', () => {
+    const { root, r } = mk({ renderMath: stub });
+    r.write(`a \\(${'x'.repeat(1999)}`);
+    expect(root.querySelector('.limmat-math')!.textContent).toBe(`I[${'x'.repeat(1999)}]`);
+    r.write('yy');
+    expect(root.querySelector('.limmat-math')!.textContent).toBe(`I[${'x'.repeat(1999)}]`); // the last drawing stays
+    r.write('\\)');
+    expect(root.querySelector('.limmat-math')!.textContent).toBe(`${'x'.repeat(1999)}yy`);
+  });
+
+  it('the end of the message equals the whole text, whatever was drawn on the way', () => {
+    const md = 'a \\(\\frac{x}{2}\\) and $$\\sqrt{y}$$\n\n$$\n\\left( z \\right)\n$$\n';
+    const whole = render(md, 'whole', on).innerHTML;
+    expect(render(md, 'char', on).innerHTML).toBe(whole);
+  });
+});
+
 describe('the hook', () => {
-  const recorder = (impl: (el: HTMLElement, tex: string, info: { display: boolean }) => void | Promise<void> = stub) => {
-    const calls: { tex: string; display: boolean; attached: boolean; empty: boolean }[] = [];
+  const recorder = (impl: NonNullable<Options['renderMath']> = stub) => {
+    const calls: { tex: string; display: boolean; attached: boolean; empty: boolean; open?: boolean }[] = [];
     const fn: NonNullable<Options['renderMath']> = (el, tex, info) => {
-      calls.push({ tex, display: info.display, attached: el.isConnected, empty: false });
+      calls.push({ tex, display: info.display, attached: el.isConnected, empty: false, ...(info.open ? { open: true } : {}) });
       return impl(el, tex, info);
     };
     return { calls, fn };
@@ -256,7 +412,7 @@ describe('the hook', () => {
     const { r } = mk({ renderMath: fn });
     for (const c of 'a $x$ b \\[y\\] c\n\n$$\nz\n$$\n') r.write(c);
     r.end();
-    expect(calls).toEqual([
+    expect(calls.filter((c) => !c.open)).toEqual([
       { tex: 'x', display: false, attached: true, empty: false },
       { tex: 'y', display: true, attached: true, empty: false },
       { tex: 'z', display: true, attached: true, empty: false },
@@ -271,13 +427,13 @@ describe('the hook', () => {
     expect(seen).toBe('x^2');
   });
 
-  it('is not called for a formula that is still open', () => {
+  it('is called for a formula that is still open with open set, the closed-up tex, and a box that is not on the page', () => {
     const { calls, fn } = recorder();
     const { r } = mk({ renderMath: fn });
-    r.write('a \\(x');
-    expect(calls.length).toBe(0);
-    r.write('\\)');
-    expect(calls.length).toBe(1);
+    r.write('a \\(\\frac{x');
+    expect(calls).toEqual([{ tex: '\\frac{x}{}', display: false, attached: false, empty: false, open: true }]);
+    r.write('}{2}\\)');
+    expect(calls.slice(1)).toEqual([{ tex: '\\frac{x}{2}', display: false, attached: true, empty: false }]);
   });
 
   it('is not called again, and keeps the same box, when the open paragraph is rebuilt', () => {

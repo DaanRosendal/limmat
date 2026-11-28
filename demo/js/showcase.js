@@ -12,7 +12,7 @@ export const SHOWCASE = `## Streaming markdown, calmly
 > [!TIP]
 > Half-typed bold, links, tables, and formulas stay hidden until they are ready.
 
-Math comes from your own KaTeX: \\(e^{i\\pi}+1=0\\) inline, and a display formula that shows its tex until it closes:
+Math comes from your own KaTeX: \\(e^{i\\pi}+1=0\\) inline, and a display formula that is drawn while it streams:
 
 $$
 \\int_0^\\infty e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}

@@ -14,7 +14,7 @@
      span.limmat-image-blocked (an image that is not shown: its label, then the alt text)
      code.limmat-inline-code (inline code)
      blockquote.limmat-alert.limmat-alert-note (or tip, important, warning, caution) > p.limmat-alert-title, then the content blocks
-     span.limmat-math (a formula, inline), plus limmat-math-display for display math (a div when it is a block), and limmat-math-open while its closing delimiter is still arriving (its tex shows as text)
+     span.limmat-math (a formula, inline), plus limmat-math-display for display math (a div when it is a block), and limmat-math-open while its closing delimiter is still arriving and nothing is drawn yet (its tex shows as text)
 */
 :root,
 :host {

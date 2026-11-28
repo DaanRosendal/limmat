@@ -53,6 +53,18 @@ describe('math: chunked output equals whole output', () => {
     }
   });
 
+  it('a hook that fails on some open prefixes still ends on the whole text', () => {
+    let n = 0;
+    const flaky: NonNullable<Options['renderMath']> = (el, tex, info) => {
+      if (info.open && n++ % 3 === 0) throw new Error('cannot draw this prefix');
+      stub(el, tex, info);
+    };
+    for (const md of DOCS) {
+      const whole = render(md, 'whole', { renderMath: flaky }).innerHTML;
+      for (const s of ['char', 3, 'random'] as Split[]) expect(render(md, s, { renderMath: flaky }).innerHTML, `split ${s}`).toBe(whole);
+    }
+  });
+
   it('a throttled renderer reaches the same final DOM', () => {
     for (const md of DOCS) {
       const root = document.createElement('div');
