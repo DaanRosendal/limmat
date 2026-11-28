@@ -29,7 +29,7 @@ copyFileSync('src/style.css', 'dist/style.css');
 writeFileSync('dist/style.css.d.ts', 'export {};\n');
 execFileSync('npx', ['tsc', '-p', 'tsconfig.build.json'], { stdio: 'inherit' });
 // Only index, highlight, katex, server, react, vue, svelte, and solid are public (see "exports"), so the declarations of the internal modules stay out of the package.
-for (const f of ['block', 'inline', 'url', 'dom', 'follow']) rmSync(`dist/${f}.d.ts`);
+for (const f of ['block', 'inline', 'url', 'dom', 'follow', 'tex']) rmSync(`dist/${f}.d.ts`);
 writeFileSync('dist/limmat.min.js', '// limmat, MIT, Copyright (c) 2026 Daan Rosendal\n' + readFileSync('dist/limmat.min.js', 'utf8'));
 const min = readFileSync('dist/limmat.min.js');
 console.log(`dist/limmat.min.js ${min.length} B, ${gzipSync(min, { level: 9 }).length} B gzip, ${brotliCompressSync(min).length} B brotli`);
