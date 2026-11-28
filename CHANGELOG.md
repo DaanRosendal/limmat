@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `footnotes: true` turns `[^1]` into a numbered link and `[^1]: text` into a note with a link back, numbered in the order they are referenced, as on GitHub. Notes stay where the model wrote them.
+
 ### Changed
 
 - **This changes output:** with `renderMath` set, a formula is drawn while it streams instead of showing its tex until it closes. Your function now also gets `{ open: true }` calls with the tex so far, closed up; return early on `open` to keep the old behavior.

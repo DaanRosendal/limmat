@@ -44,6 +44,13 @@ export class El {
   get firstChild() {
     return this.kids[0] ?? null;
   }
+  get lastElementChild(): El | null {
+    for (let i = this.kids.length - 1; i >= 0; i--) {
+      const k = this.kids[i];
+      if (k instanceof El) return k;
+    }
+    return null;
+  }
   get className() {
     return this.attrs.get('class') ?? '';
   }

@@ -172,7 +172,7 @@ describe('math: the block scanner stays linear', () => {
         [false, true],
       ] as const) {
         const t = performance.now();
-        scan(L, null, partial, final, 0, false, undefined, true);
+        scan(L, null, partial, final, 0, false, undefined, 1);
         expect(performance.now() - t, `final ${final}, partial ${partial}`).toBeLessThan(1500);
       }
     });

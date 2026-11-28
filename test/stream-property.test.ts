@@ -115,6 +115,24 @@ function mathBlock(r: R): string {
     () => `<details>\n<summary>${words(r, 2)}</summary>\n\n${m()}\n\n$$\n${tex()}\n$$\n\n</details>`,
   ][Math.floor(r() * 12)]();
 }
+// Footnotes in the same places: references in a sentence, a list item, a quote, a heading, and a table cell, and definitions after them.
+function fnBlock(r: R): string {
+  const lab = () => pick(r, ['1', '2', 'x', 'note']);
+  const f = () => `[^${lab()}]`;
+  return [
+    () => `${words(r, 2)}${f()} ${words(r, 2)}${f()}.`,
+    () => `[^${lab()}]: ${spans(r, 1)}`,
+    () => `[^${lab()}]: ${words(r, 2)}\n    ${words(r, 2)}\n\n    ${words(r, 2)}`,
+    () => `- ${words(r, 1)}${f()}\n- ${words(r, 1)}`,
+    () => `> ${words(r, 1)}${f()}`,
+    () => `| a | b |\n|---|---|\n| ${words(r, 1)}${f()} | ${words(r, 1)} |`,
+    () => `${'#'.repeat(1 + Math.floor(r() * 3))} ${words(r, 1)}${f()}`,
+    () => `${words(r, 2)}\n[^${lab()}]: ${words(r, 2)}`,
+  ][Math.floor(r() * 8)]();
+}
+const genFnBlocks = (r: R) => Array.from({ length: 2 + Math.floor(r() * 4) }, () => (r() < 0.6 ? fnBlock(r) : block(r)));
+// Footnote ids carry a number per renderer.
+const ids = (s: string) => s.replace(/-\d+-fn/g, '-N-fn');
 const genBlocks = (r: R) => Array.from({ length: 2 + Math.floor(r() * 4) }, () => block(r));
 const genMathBlocks = (r: R) => Array.from({ length: 2 + Math.floor(r() * 4) }, () => (r() < 0.6 ? mathBlock(r) : block(r)));
 const join = (blocks: string[]) => blocks.join('\n\n');
@@ -150,8 +168,9 @@ const prefixEqualsWhole: Prop = (md, r) => {
     const n = 1 + Math.floor(r() * 6);
     w.write(md.slice(i, i + n));
     i += n;
-    const want = renderOpen(md.slice(0, i), OPTS).innerHTML;
-    if (root.innerHTML !== want) return { at: i, why: `\nchunked: ${root.innerHTML}\nwhole:   ${want}` };
+    const want = ids(renderOpen(md.slice(0, i), OPTS).innerHTML);
+    const got = ids(root.innerHTML);
+    if (got !== want) return { at: i, why: `\nchunked: ${got}\nwhole:   ${want}` };
   }
   return null;
 };
@@ -182,6 +201,7 @@ describe('streaming property test', () => {
       leak: new RegExp(`${MARKERS.source}|\\$\\$`), // a single `$` may be a price, but `$$` is never shown
       gen: genMathBlocks,
     },
+    { name: 'footnotes on', opts: { footnotes: true } as Options, leak: MARKERS, gen: genFnBlocks },
   ];
   for (const v of variants)
     it(`keeps the properties on random documents (${v.name})`, () => {

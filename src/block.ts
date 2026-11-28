@@ -17,6 +17,7 @@ export type Unit = Span &
     | { k: 'th'; al: Al; pend?: boolean } // table header, `pend` while the delimiter row is still arriving
     | { k: 'tr'; al: Al } // table body row
     | { k: 'd'; open: boolean; closed: boolean; sum: string | null; bs: number } // details container, inner lines are scanned again when built
+    | { k: 'n'; lab: string; fo: number } // footnote definition (`lab`: its label, `fo`: where the text on its first line starts; more lines are indented four spaces)
     | { k: 'm'; closed: boolean; op: string } // display math from an opener line (`$$`, `\\[`, or a `\\begin{env}` line) to a line that ends with the closer (`$$`, `\\]`, or `\\end{env}`); the opener may be followed by tex
   );
 
@@ -42,6 +43,9 @@ const CLOSE = /^ {0,3}<\/details>[ \t]*$/i;
 const SUMM = /^ {0,3}<summary>((?:(?!<\/summary>)[^\n])*)<\/summary>[ \t]*$/i;
 const TAGS = ['<details>', '<details open>', '</details>'];
 const PARTIAL_CLOSE = /^ {0,3}(?:`+|~+)$/;
+// A footnote definition (`[^label]: text`), and a last line still arriving that may become one (`[^`, `[^1]`).
+export const FNDEF = /^ {0,3}\[\^([^\s[\]]+)\]:[ \t]*/;
+const FNSTART = /^ {0,3}\[(?:\^[^\s[\]]*\]?)?$/;
 // Environments that only make sense as math, which models often write with no `$$` or `\[` around them.
 export const ENVS = [
   'aligned',
@@ -166,9 +170,10 @@ function pipeHead(L: string[], j: number, partial: boolean, final: boolean): 0 |
   }
   return growing && prefix(nx) ? 2 : 0;
 }
-function interrupts(l: string, det = false, mt = false): boolean {
+function interrupts(l: string, det = false, mt = 0): boolean {
   if (det && (opener(l) || CLOSE.test(l))) return true;
-  if (mt && mathOpen(l)) return true;
+  if (mt & 1 && mathOpen(l)) return true;
+  if (mt & 2 && FNDEF.test(l)) return true;
   if (fence(l) || atx(l) || HR.test(l) || BQ.test(l)) return true;
   const m = LI.exec(l);
   return !!m && !!m[4] && m[1].length < 4 && m[2].length < 4 && (!/\d/.test(m[2]) || parseInt(m[2], 10) === 1);
@@ -297,7 +302,7 @@ const newLast = (): Last => ({ para: false, tbl: false, prev: '', pre: [], fe: n
 const dropQuote = (c: string) => c.replace(/^ {0,3}> ?/, '');
 /** The column where the content of the list item that line `l` (matched by `m`) opens starts. */
 const itemOff = (m: RegExpExecArray) => m[1].length + m[2].length + (!m[4] || (m[3]?.length ?? 1) > 4 ? 1 : (m[3]?.length ?? 1));
-function step(s: Last, c: string, det: boolean, mt: boolean): void {
+function step(s: Last, c: string, det: boolean, mt: number): void {
   let k = 0;
   for (; k < s.pre.length; k++) {
     const w = s.pre[k];
@@ -333,7 +338,7 @@ function step(s: Last, c: string, det: boolean, mt: boolean): void {
     s.para = false;
   }
   const f = fence(c);
-  const mo = !f && mt ? mathOpen(c) : null;
+  const mo = !f && mt & 1 ? mathOpen(c) : null;
   if (f) s.fe = closer(f, ' {0,3}');
   else if (mo) s.fe = mathCloser(mo);
   s.tbl = s.para && headOver(s.prev, c);
@@ -351,7 +356,7 @@ function indentEnd(L: string[], i: number): { e: number; j: number } {
 }
 
 /** End (exclusive) of the blockquote starting at line i. */
-function quoteEnd(L: string[], i: number, det: boolean, mt: boolean): number {
+function quoteEnd(L: string[], i: number, det: boolean, mt: number): number {
   const n = L.length;
   // Lazy continuation (a line without `>`) is only allowed right after paragraph text.
   let j = i;
@@ -365,7 +370,7 @@ function quoteEnd(L: string[], i: number, det: boolean, mt: boolean): number {
     }
     const c = dropQuote(L[j]);
     const f = fe ? null : fence(c);
-    const mo = fe || f || !mt ? null : mathOpen(c);
+    const mo = fe || f || !(mt & 1) ? null : mathOpen(c);
     if (fe) {
       if (fe.test(c)) fe = null;
       s.para = s.tbl = false;
@@ -382,16 +387,17 @@ function quoteEnd(L: string[], i: number, det: boolean, mt: boolean): number {
 
 /**
  * Extent of the list item starting at line i, whose content starts at column `off` and has text on its first line
- * if `text`. Returns the end of its content (`last`) and the end including trailing blank lines (`j`).
+ * if `text` (from column `first`, for a footnote definition). Returns the end of its content (`last`) and the end including
+ * trailing blank lines (`j`).
  */
-function itemEnd(L: string[], i: number, off: number, text: boolean, det: boolean, mt: boolean): { last: number; j: number } {
+function itemEnd(L: string[], i: number, off: number, text: boolean, det: boolean, mt: number, first = off): { last: number; j: number } {
   const n = L.length;
   let j = i + 1;
   let fe: Closer | null = null;
   let blank = false;
   let last = i + 1;
   const s = newLast();
-  if (text) step(s, L[i].slice(off), det, mt);
+  if (text) step(s, L[i].slice(first), det, mt);
   for (; j < n; j++) {
     const x = L[j];
     if (fe) {
@@ -414,7 +420,7 @@ function itemEnd(L: string[], i: number, off: number, text: boolean, det: boolea
     const xi = spaces(x);
     if (xi >= off) {
       const f = fence(x.slice(off));
-      const mo = f || !mt ? null : mathOpen(x.slice(off));
+      const mo = f || !(mt & 1) ? null : mathOpen(x.slice(off));
       if (f) {
         fe = closer(f, ' *');
         s.para = s.tbl = false;
@@ -449,18 +455,9 @@ export const sameList = (u: Unit, v: Unit) => u.k === 'li' && v.k === 'li' && u.
  * `det` is 0 when details blocks are off, 1 while the text can still grow, and 2 once it is settled. `dh` means the
  * last line is still arriving, so a tag that could still become a details opener, closer, or summary is held back.
  * `lz[k]` says line k is a lazy line: it came without the prefix of its quote or list item, so it continues a paragraph and
- * cannot be a delimiter row.
+ * cannot be a delimiter row. `mt` turns on syntax: 1 is math, 2 is footnote definitions.
  */
-export function scan(
-  L: string[],
-  tbl: Al | null,
-  partial: boolean,
-  final: boolean,
-  det = 0,
-  dh = false,
-  lz?: boolean[],
-  mt = false,
-): Unit[] {
+export function scan(L: string[], tbl: Al | null, partial: boolean, final: boolean, det = 0, dh = false, lz?: boolean[], mt = 0): Unit[] {
   const lazy = (k: number) => !!lz?.[k];
   const U: Unit[] = [];
   const n = L.length;
@@ -498,8 +495,8 @@ export function scan(
         continue;
       }
     }
-    if (mt && !final && partial && i === n - 1 && envStart(l)) {
-      i++; // a `\begin{env}` that is still arriving: wait for the rest of the line
+    if (!final && partial && i === n - 1 && ((mt & 1 && envStart(l)) || (mt & 2 && FNSTART.test(l)))) {
+      i++; // a `\begin{env}` or a footnote definition that is still arriving: wait for the rest of the line
       continue;
     }
     if (tbl) {
@@ -517,7 +514,16 @@ export function scan(
       i = j;
       continue;
     }
-    if (mt) {
+    if (mt & 2) {
+      const fm = FNDEF.exec(l);
+      if (fm) {
+        const { last, j } = itemEnd(L, i, 4, !!l.slice(fm[0].length).trim(), !!det, mt, fm[0].length);
+        U.push({ k: 'n', a: i, e: last, b: j, lab: fm[1], fo: fm[0].length });
+        i = j;
+        continue;
+      }
+    }
+    if (mt & 1) {
       // A formula that never closes holds the rest of the text, like an open fence, and is shown as text once the message is over.
       const op = mathOpen(l);
       const u = op && mathUnit(L, i, op, partial, final);
@@ -613,7 +619,7 @@ export function scan(
       }
       const bare = !final && partial && j === n && j - 1 > i && BARE.test(L[n - 1]);
       const dbare = !!det && dh && j === n && j - 1 > i && tagPrefix(L[n - 1], false);
-      const mbare = mt && !final && partial && j === n && j - 1 > i && envStart(L[n - 1]);
+      const mbare = !final && partial && j === n && j - 1 > i && ((mt & 1 && envStart(L[n - 1])) || (mt & 2 && FNSTART.test(L[n - 1])));
       U.push({ k: 'p', a: i, e: bare || dbare || mbare ? j - 1 : j, b: j });
       i = j;
     }

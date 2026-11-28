@@ -38,13 +38,19 @@ export interface Options {
    * Without this option math is plain text. limmat does not check what the function builds (see SECURITY.md), and `limmat/server` does not run it. `limmat/katex` provides one for KaTeX, and docs/math.md (https://github.com/DaanRosendal/limmat/blob/master/docs/math.md) has recipes for other libraries.
    */
   renderMath?: (el: HTMLElement, tex: string, info: { display: boolean; open?: boolean }) => void | Promise<void>;
+  /**
+   * Footnotes. Default false. `[^label]` becomes a small number that links to its note, and `[^label]: text` (more lines indented four spaces) becomes a numbered note with a link back.
+   * Notes are numbered in the order they are first referenced, as on GitHub. Unlike GitHub, notes stay where they are written rather than moving to the end, and a reference to a note that never comes still shows its number, because the text above is already on the page.
+   * The links move focus within the container and do not call `onLinkClick`.
+   */
+  footnotes?: boolean;
   /** With `renderMath` set, `$x^2$` is math: no space just inside the dollars, and a closing `$` after a number is not followed by a digit, so prices like `$5 and $10` stay text. Default true. false keeps `$$x$$` and the backslash forms and leaves a single `$` alone. */
   singleDollarMath?: boolean;
   /** Minimum ms between re-renders of the open block. Default 50. 0 renders on every write. Non-finite values use the default. */
   throttleMs?: number;
   /** Prefix for every generated class: letters, digits, `_` and `-`, starting with a letter or `_`. Default 'limmat', also for anything else. The bundled style.css only styles the default prefix. */
   classPrefix?: string;
-  /** Visible and accessible text, for translation. Defaults: copy 'Copy', copied 'Copied', table 'Table', done 'Completed', todo 'Not completed', imageNotShown 'Image not shown', and the alert titles note 'Note', tip 'Tip', important 'Important', warning 'Warning', caution 'Caution'. An empty or blank label uses its default. */
+  /** Visible and accessible text, for translation. Defaults: copy 'Copy', copied 'Copied', table 'Table', done 'Completed', todo 'Not completed', imageNotShown 'Image not shown', footnotes 'Footnotes' (the name of a list of notes), backref 'Back to reference' (followed by its number), and the alert titles note 'Note', tip 'Tip', important 'Important', warning 'Warning', caution 'Caution'. An empty or blank label uses its default. */
   labels?: {
     copy?: string;
     copied?: string;
@@ -52,6 +58,8 @@ export interface Options {
     done?: string;
     todo?: string;
     imageNotShown?: string;
+    footnotes?: string;
+    backref?: string;
     note?: string;
     tip?: string;
     important?: string;
@@ -79,7 +87,7 @@ export interface Renderer {
   destroy(): void;
 }
 
-type Ctx = { k: 'l' | 't'; el: Element; ord?: boolean; mk?: string; al?: Al; lo?: boolean } | null;
+type Ctx = { k: 'l' | 't' | 'n'; el: Element; ord?: boolean; mk?: string; al?: Al; lo?: boolean; c?: number } | null; // `c`: the number the last note in a footnote list shows
 interface St {
   tail: Entry[];
   fctx: Ctx;
@@ -96,12 +104,14 @@ interface Entry {
   hl?: [HTMLElement, string, string][]; // fences nested in this unit, highlighted once the unit is final
   sub?: St; // an open <details>: the incremental state of its inside
   hk?: string; // what the open <details> was opened with (opener, summary), a change rebuilds it
+  f0: number; // where this unit's footnote uses start in the log, which a rebuild of it rolls back to
 }
 interface Built {
   n: Element;
   body?: Element;
   code?: HTMLElement;
   lo?: boolean; // a list item that is loose
+  num?: number; // a footnote's number
 }
 
 const MAX_DEPTH = 12;
@@ -124,6 +134,8 @@ const alertStart = (l: string) => !!l && Object.keys(ALERTS).some((k) => `[!${k}
  * for await (const chunk of stream) r.write(chunk);
  * r.end();
  */
+let renderers = 0; // gives each renderer its own footnote ids, since a page shows many messages
+
 export function createRenderer(container: HTMLElement, options: Options = {}): Renderer {
   if (!container || typeof container.addEventListener !== 'function') throw new TypeError('limmat: container must be an element');
   const doc = container.ownerDocument; // not the global `document`, so an element of jsdom, linkedom, or happy-dom works on a server
@@ -172,6 +184,9 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
   const px = typeof o.classPrefix === 'string' && /^[A-Za-z_][\w-]*$/.test(o.classPrefix) ? o.classPrefix : 'limmat';
   const mathOn = typeof o.renderMath === 'function';
   const mathOpts: MathOpts | undefined = mathOn ? { dollar: o.singleDollarMath !== false } : undefined;
+  const fnOn = o.footnotes === true;
+  const fx = (mathOn ? 1 : 0) | (fnOn ? 2 : 0); // the syntax scan() looks for
+  const rid = ++renderers;
   const lb = o.labels ?? {};
   // An empty label would leave a button or a table with no accessible name.
   const lab = (v: unknown, d: string) => (typeof v === 'string' && v.trim() ? v : d);
@@ -182,6 +197,8 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     done: lab(lb.done, 'Completed'),
     todo: lab(lb.todo, 'Not completed'),
     imageNotShown: lab(lb.imageNotShown, 'Image not shown'),
+    footnotes: lab(lb.footnotes, 'Footnotes'),
+    backref: lab(lb.backref, 'Back to reference'),
     note: lab(lb.note, 'Note'),
     tip: lab(lb.tip, 'Tip'),
     important: lab(lb.important, 'Important'),
@@ -189,6 +206,29 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     caution: lab(lb.caution, 'Caution'),
   };
   const cls = (name: string) => `${px}-${name}`;
+  const fnId = (n: number) => `${px}-${rid}-fn-${n}`;
+  const refId = (n: number, k: number) => `${px}-${rid}-fnref-${n}${k > 1 ? `-${k}` : ''}`;
+  // Footnote numbers follow the first use of each label. Every use is logged in document order, so a rebuild rolls the log back to
+  // where its first rebuilt unit began and numbers from there again, as a render of the whole text would.
+  const fnMap = new Map<string, number[]>(); // label (lower case) to [number, references, uses]
+  const fnLog: [string, boolean][] = [];
+  const fnUse = (lab: string, isRef: boolean) => {
+    const k = lab.toLowerCase();
+    let r = fnMap.get(k);
+    if (!r) fnMap.set(k, (r = [fnMap.size + 1, 0, 0]));
+    if (isRef) r[1]++;
+    r[2]++;
+    fnLog.push([k, isRef]);
+    return [r[0], r[1]];
+  };
+  const fnBack = (to: number) => {
+    while (fnLog.length > to) {
+      const [k, isRef] = fnLog.pop()!;
+      const r = fnMap.get(k)!;
+      if (isRef) r[1]--;
+      if (!--r[2]) fnMap.delete(k);
+    }
+  };
   const timers = new Set<ReturnType<typeof setTimeout>>();
 
   const opened = new WeakSet<Element>(); // <details> elements limmat opened itself: the author wrote `open`, or the block never closed
@@ -234,7 +274,9 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
   };
 
   const plain = (ns: Inline[]): string =>
-    ns.map((n) => (n.k === 't' || n.k === 'c' || n.k === 'a' || n.k === 'm' ? n.s : n.k === 'br' ? ' ' : plain(n.kids))).join('');
+    ns
+      .map((n) => (n.k === 't' || n.k === 'c' || n.k === 'a' || n.k === 'm' || n.k === 'f' ? n.s : n.k === 'br' ? ' ' : plain(n.kids)))
+      .join('');
 
   const mathCls = (disp: boolean, open: boolean) =>
     cls('math') + (disp ? ` ${cls('math-display')}` : '') + (open ? ` ${cls('math-open')}` : '');
@@ -336,7 +378,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
 
   function inline(parent: Element, s: string, spec: boolean) {
     const st: { nodes: Inline[]; i: number; el: Element; il: boolean }[] = [
-      { nodes: parseInline(s, spec, tags, mathOpts), i: 0, el: parent, il: false },
+      { nodes: parseInline(s, spec, tags, mathOpts, fnOn), i: 0, el: parent, il: false },
     ];
     while (st.length) {
       const f = st[st.length - 1];
@@ -349,7 +391,19 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       else if (x.k === 'c') f.el.append(h('code', cls('inline-code'), x.s));
       else if (x.k === 'br') f.el.append(h('br'));
       else if (x.k === 'm') f.el.append(mathBox(x.s, x.disp, !x.open, false));
-      else if (x.k === 'e') {
+      else if (x.k === 'f') {
+        const [num, k] = fnUse(x.s, !f.il);
+        const sup = h('sup', cls('fnref'));
+        if (f.il)
+          sup.append(String(num)); // in link text: no link inside a link
+        else {
+          const a = h('a', undefined, String(num));
+          a.setAttribute('href', `#${fnId(num)}`);
+          a.setAttribute('id', refId(num, k));
+          sup.append(a);
+        }
+        f.el.append(sup);
+      } else if (x.k === 'e') {
         const el = h(x.tag, x.tag === 'kbd' ? cls('kbd') : undefined);
         f.el.append(el);
         st.push({ nodes: x.kids, i: 0, el, il: f.il });
@@ -555,6 +609,28 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
         const lo = blocks(body, li, depth + 1, spec, u.sep || u.inh ? 2 : 1, hl, part, [!!lz?.[u.a], ...rows.map(lazyRow)], lead);
         return { n: li, lo };
       }
+      case 'n': {
+        const [num, refs] = fnUse(u.lab, false);
+        const li = h('li');
+        li.setAttribute('id', fnId(num));
+        li.setAttribute('tabindex', '-1'); // a link to the note moves focus here
+        const lazyRow = (x: string, k: number) => (!!x.trim() && spaces(x) < 4) || !!lz?.[u.a + 1 + k];
+        const rows = L.slice(u.a + 1, u.e);
+        const body = [L[u.a].slice(u.fo), ...rows.map((x, k) => (lazyRow(x, k) ? x : dedent(x, 4)))];
+        blocks(body, li, depth + 1, spec, 0, hl, part, [!!lz?.[u.a], ...rows.map(lazyRow)]);
+        // A link back to each reference before it, at the end of the last paragraph, as on GitHub.
+        const last = li.lastElementChild;
+        const into = last?.localName === 'p' ? last : li;
+        for (let k = 1; k <= refs; k++) {
+          const a = h('a', cls('fnback'), '↩');
+          if (k > 1) a.append(h('sup', undefined, String(k)));
+          a.setAttribute('href', `#${refId(num, k)}`);
+          a.setAttribute('aria-label', `${label.backref} ${num}${k > 1 ? `-${k}` : ''}`);
+          if (into !== li || k > 1) into.append(' ');
+          into.append(a);
+        }
+        return { n: li, num };
+      }
       case 'th': {
         const w = h('div', cls('table-wrap'));
         w.setAttribute('tabindex', '0');
@@ -605,6 +681,23 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       ctx!.el.append(b.n);
       return { ctx };
     }
+    if (u.k === 'n') {
+      // Notes in a row share one list. A note numbered out of order says its number, and the notes after it count on from there.
+      const num = b.num!;
+      const near = ctx?.k === 'n';
+      if (num !== (near ? ctx!.c! : 0) + 1) b.n.setAttribute('value', String(num));
+      if (near) {
+        ctx!.el.append(b.n);
+        return { ctx: { ...ctx!, c: num } };
+      }
+      const s = h('section', cls('footnotes'));
+      s.setAttribute('aria-label', label.footnotes);
+      const ol = h('ol');
+      ol.append(b.n);
+      s.append(ol);
+      root.append(s);
+      return { ctx: { k: 'n', el: ol, c: num }, made: s };
+    }
     root.append(b.n);
     return { ctx: u.k === 'th' ? { k: 't', el: b.body!, al: u.al } : null };
   }
@@ -627,7 +720,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       return unwrap === 2;
     }
     let ctx: Ctx = null;
-    const U = scan(L, null, part, !part, details ? (spec ? 1 : 2) : 0, part, lz, mathOn);
+    const U = scan(L, null, part, !part, details ? (spec ? 1 : 2) : 0, part, lz, fx);
     // `unwrap` is 0 outside a list item, 1 in a tight item, and 2 in an item that is loose already. An item is loose when a blank
     // line separates two of its blocks, and the blank lines between the items of a nested list do not count.
     const loose = unwrap === 2 || (unwrap === 1 && U.some((u, i) => i + 1 < U.length && u.b > u.e && !sameList(u, U[i + 1])));
@@ -680,13 +773,13 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       details ? (final ? 2 : 1) : 0,
       partial && !final,
       undefined,
-      mathOn,
+      fx,
     );
     const hi = (c: HTMLElement, t: string, l: string) => (q ? q.push([c, t, l]) : highlight(c, t, l));
     const keys = U.map((u, i) => {
       const spec = !final && i === U.length - 1;
       const t = L.slice(u.a, u.e).join('\n');
-      const pt = partial && !final && u.b === L.length && (u.k === 'q' || u.k === 'li' || u.k === 'd' || u.k === 'm');
+      const pt = partial && !final && u.b === L.length && (u.k === 'q' || u.k === 'li' || u.k === 'd' || u.k === 'm' || u.k === 'n');
       // A finished formula has no `*`, so it is not rebuilt (and its hook not called again) when it stops being the last block.
       return u.k === 'f'
         ? `f${u.closed ? 1 : 0}${t}`
@@ -728,6 +821,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     const pool = new Map<string, HTMLElement[]>();
     const mpool = new Map<string, HTMLElement[]>();
     const opool: HTMLElement[] = [];
+    if (p < tail.length) fnBack(tail[p].f0);
     for (const old of tail.splice(p)) {
       for (const im of old.node.querySelectorAll('img')) {
         const k = imgKey(im);
@@ -753,6 +847,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     for (let i = p; i < U.length; i++) {
       const u = U[i];
       const hl: Entry['hl'] = [];
+      const f0 = fnLog.length;
       const last = !final && i === U.length - 1;
       let b: Built;
       let sub: St | undefined;
@@ -778,6 +873,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
         hl,
         sub,
         hk: u.k === 'd' ? hkey(u, L) : undefined,
+        f0,
       });
     }
     imgPool = outerPool;
@@ -894,7 +990,11 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     const t = (ev.target as Element | null)?.closest?.('a,button');
     if (!t || !container.contains(t)) return;
     if (t.tagName === 'A') {
-      if (o.onLinkClick?.(t.getAttribute('href') ?? '', ev) === true) ev.preventDefault();
+      // A footnote link focuses its target in this container: the browser's own jump would miss one inside a shadow root.
+      if (t.parentElement?.classList.contains(cls('fnref')) || t.classList.contains(cls('fnback'))) {
+        ev.preventDefault();
+        (container.querySelector(t.getAttribute('href')!) as HTMLElement | null)?.focus();
+      } else if (o.onLinkClick?.(t.getAttribute('href') ?? '', ev) === true) ev.preventDefault();
     } else if (t.classList.contains(cls('copy'))) {
       const code = t.closest('.' + cls('code'))?.querySelector('code');
       const status = t.parentElement?.querySelector('.' + cls('status'));
@@ -958,6 +1058,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       mq = [];
       oq = [];
       mathN = mathChars = 0;
+      fnBack(0);
       ended = false;
       lastRun = -Infinity;
     },

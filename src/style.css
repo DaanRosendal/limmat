@@ -14,6 +14,8 @@
      span.limmat-image-blocked (an image that is not shown: its label, then the alt text)
      code.limmat-inline-code (inline code)
      blockquote.limmat-alert.limmat-alert-note (or tip, important, warning, caution) > p.limmat-alert-title, then the content blocks
+     sup.limmat-fnref > a (a footnote reference), section.limmat-footnotes[aria-label] > ol > li[tabindex=-1] (notes in a row),
+       each ending in a.limmat-fnback (a link back to the reference)
      span.limmat-math (a formula, inline), plus limmat-math-display for display math (a div when it is a block), and limmat-math-open while its closing delimiter is still arriving and nothing is drawn yet (its tex shows as text)
 */
 :root,
@@ -282,9 +284,37 @@
 .limmat-table-wrap:focus-visible,
 .limmat-copy:focus-visible,
 .limmat-summary:focus-visible,
-.limmat-link:focus-visible {
+.limmat-link:focus-visible,
+.limmat-fnref a:focus-visible,
+.limmat-fnback:focus-visible,
+.limmat-footnotes li:focus {
   outline: 2px solid var(--limmat-focus);
   outline-offset: 2px;
+}
+.limmat-fnref {
+  line-height: 0; /* keeps the line height even */
+}
+.limmat-fnref a,
+.limmat-fnback {
+  color: var(--limmat-link);
+  text-decoration: none;
+}
+.limmat-fnref a:hover,
+.limmat-fnback:hover {
+  text-decoration: underline;
+}
+.limmat-footnotes {
+  margin: 1em 0;
+  padding-top: 0.5em;
+  border-top: 1px solid var(--limmat-border);
+  font-size: 0.875em;
+  color: var(--limmat-muted);
+}
+.limmat-footnotes ol {
+  margin: 0;
+}
+.limmat-footnotes li p {
+  margin: 0.25em 0;
 }
 @media (forced-colors: active) {
   .limmat-code,
@@ -307,7 +337,9 @@
   .limmat-alert-title {
     color: CanvasText;
   }
-  .limmat-link {
+  .limmat-link,
+  .limmat-fnref a,
+  .limmat-fnback {
     color: LinkText;
   }
 }
