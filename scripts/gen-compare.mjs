@@ -237,7 +237,7 @@ function cells(t, data, checkedOn) {
     : t.framework === 'none'
       ? `${MARK.partial} DOM only`
       : `${MARK.fail} ${data.frameworkNames[t.framework]} only`;
-  c.deps = `${t.totalDeps === 0 ? MARK.pass : t.totalDeps <= 5 ? MARK.partial : MARK.fail} ${t.totalDeps}`;
+  c.deps = `${t.totalDeps}`; // a plain count, for the same reason as the CommonMark share below
   c.safe = MARK[combine([pr['p1-raw-html'].result, pr['p2-link-schemes'].result])];
   c.markers = MARK[combine([pr['p6-markers'].result])];
   const share = pct(pr['p7-commonmark']);

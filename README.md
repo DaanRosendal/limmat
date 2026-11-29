@@ -130,7 +130,7 @@ export class MessageComponent implements OnDestroy {
 | Compared on | [limmat](https://github.com/DaanRosendal/limmat#readme) | [streaming-markdown](https://github.com/thetarnav/streaming-markdown#readme) | [Streamdown](https://github.com/vercel/streamdown#readme) | [markstream-vue](https://github.com/Simon-He95/markstream-vue#readme) | [svelte-markdown](https://github.com/humanspeak/svelte-markdown#readme) | [TanStack Markdown](https://github.com/TanStack/markdown#readme) | [react-markdown](https://github.com/remarkjs/react-markdown#readme) | [marked](https://github.com/markedjs/marked#readme) |
 |---|---|---|---|---|---|---|---|---|
 | Native framework support | ✅ Any | ⚠️ DOM only | ❌ React only | ❌ Vue only | ❌ Svelte only | ❌ React only | ❌ React only | ⚠️ DOM only |
-| Runtime dependencies | ✅ 0 | ✅ 0 | ❌ 108 | ❌ 45 | ❌ 34 | ⚠️ 2 | ❌ 60 | ✅ 0 |
+| Runtime dependencies | 0 | 0 | 108 | 45 | 34 | 2 | 60 | 0 |
 | Safe by default | ✅ | ❌ | ✅ | ✅ | ⚠️ | ✅ | ✅ | ❌ |
 | No raw markers while streaming | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | CommonMark examples passed | 86% | 30% | 82% | 67% | 92% | 60% | 90% | 99% |
