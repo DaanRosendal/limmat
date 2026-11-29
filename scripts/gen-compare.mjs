@@ -35,7 +35,7 @@ const REASON = {
   },
 };
 const PROBES = ['p1-raw-html', 'p2-link-schemes', 'p3-remote-html', 'p4-remote-md-image', 'p5-link-target', 'p6-markers', 'p7-commonmark'];
-const ROWS = ['framework', 'deps', 'safe', 'markers', 'commonmark', 'size', 'release'];
+const ROWS = ['framework', 'safe', 'markers', 'deps', 'commonmark', 'size', 'release'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 // An em dash or an en dash, built from char codes so this file does not contain them.
