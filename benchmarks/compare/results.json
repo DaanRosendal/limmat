@@ -10,13 +10,13 @@
     {
       "id": "limmat",
       "npm": "limmat",
-      "version": "0.6.0",
-      "versionLabel": "0.6.0 (master)",
+      "version": "0.7.0",
+      "versionLabel": "0.7.0 (master)",
       "repo": "DaanRosendal/limmat",
       "framework": "react",
       "output": "dom",
       "directDeps": 0,
-      "gzipBytes": 18518,
+      "gzipBytes": 18896,
       "gzipNote": "`src/index.ts`, esbuild minify, same target as `scripts/size.mjs`",
       "defaultConfig": "`createRenderer(container)` with no options, `write(chunk)` for every chunk and `end()` at the end (50 ms throttle).",
       "releaseDate": "2026-11-29",
@@ -52,10 +52,10 @@
         },
         "p7-commonmark": {
           "result": "info",
-          "passed": 523,
+          "passed": 555,
           "total": 652,
-          "strict": 268,
-          "textOnly": 558
+          "strict": 270,
+          "textOnly": 573
         }
       }
     },

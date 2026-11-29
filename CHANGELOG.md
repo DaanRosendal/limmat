@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-29
+
 ### Changed
 
 - **This changes output:** a relative link or image, like `[setup](./install.md)` or `[top](#intro)`, now renders, and the browser resolves it against the page. To keep them as text, return false from `isInternalPath` for paths without a leading `/`.
@@ -132,7 +134,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - `createRenderer` empties its container, so a remount (React StrictMode) does not duplicate a finished message.
 - Tables are wrapped in a labelled `role="group"`.
 
-[Unreleased]: https://github.com/DaanRosendal/limmat/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/DaanRosendal/limmat/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/DaanRosendal/limmat/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/DaanRosendal/limmat/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/DaanRosendal/limmat/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/DaanRosendal/limmat/compare/v0.3.0...v0.4.0
