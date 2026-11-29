@@ -20,9 +20,9 @@ export function syncControls() {
   syncMarks();
 }
 
-/** Make the Chunks button and the raw pane show whether the chunks are tinted. */
+/** Make the Show chunks switch and the raw pane show whether the chunks are tinted. */
 function syncMarks() {
-  el.marks.setAttribute('aria-pressed', String(s.marks));
+  el.marks.setAttribute('aria-checked', String(s.marks));
   el.raw.classList.toggle('plain', !s.marks);
 }
 

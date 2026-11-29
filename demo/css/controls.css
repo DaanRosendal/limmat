@@ -160,8 +160,7 @@
   stroke: var(--accent);
   stroke-width: 2;
 }
-.rand,
-.tg {
+.rand {
   height: 30px;
   padding: 0 12px;
   border: 1px solid var(--line-strong);
@@ -180,12 +179,10 @@
   align-self: flex-start;
   margin-top: 1px;
 }
-.rand:hover,
-.tg:hover {
+.rand:hover {
   color: var(--fg);
 }
-.rand[aria-pressed="true"],
-.tg[aria-pressed="true"] {
+.rand[aria-pressed="true"] {
   border-color: transparent;
   background: var(--accent-soft);
   color: var(--accent);

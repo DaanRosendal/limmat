@@ -256,32 +256,32 @@ test('ordinary text, code, and a local image load nothing from another site', as
   expect(seen.requests.filter((u) => !u.startsWith('https://limmat.test/'))).toEqual([]);
 });
 
-test('the Chunks button tints the raw chunks, is on by default, and a link remembers it', async ({ page }) => {
+test('the Show chunks switch tints the raw chunks, is on by default, and a link remembers it', async ({ page }) => {
   await open(page, '#v=1&stream=reply&c=6&r=0&s=1&t=0&d=400');
-  const button = page.locator('#marks');
+  const button = page.getByRole('switch', { name: 'Show chunks' });
   const tint = () =>
     page
       .locator('#raw .c1')
       .first()
       .evaluate((e) => getComputedStyle(e).backgroundColor);
   await page.fill('#pos', '40'); // mid-stream and paused, with the raw pane showing the chunks
-  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect(button).toHaveAttribute('aria-checked', 'true');
   expect(await tint()).not.toBe('rgba(0, 0, 0, 0)');
   await button.click();
-  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await expect(button).toHaveAttribute('aria-checked', 'false');
   await expect.poll(tint).toBe('rgba(0, 0, 0, 0)');
   expect(page.url()).toContain('k=0');
   await button.click();
-  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect(button).toHaveAttribute('aria-checked', 'true');
   await expect.poll(tint).not.toBe('rgba(0, 0, 0, 0)');
   expect(page.url()).toContain('k=1');
   // A link with k=0 opens with the tint off (a fresh page load, because a changed hash alone does not reload).
   await page.goto('about:blank');
   await open(page, '#v=1&stream=reply&c=6&r=0&s=1&t=0&d=400&k=0');
-  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await expect(button).toHaveAttribute('aria-checked', 'false');
   await page.fill('#pos', '40');
   expect(await tint()).toBe('rgba(0, 0, 0, 0)');
-  // Once the stream is done the raw pane is the editor, which has no chunks, so the button steps aside.
+  // Once the stream is done the raw pane is the editor, which has no chunks, so the switch steps aside.
   await page.click('#finish');
   await expect(page.locator('#raw-edit')).toBeVisible();
   await expect(button).toBeHidden();
