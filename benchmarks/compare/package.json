@@ -7,14 +7,14 @@
   "dependencies": {
     "@humanspeak/svelte-markdown": "2.3.0",
     "@tanstack/markdown": "1.2.1",
-    "marked": "18.2.1",
-    "markstream-vue": "2.0.29",
+    "marked": "18.3.0",
+    "markstream-vue": "2.0.33",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "10.1.0",
-    "streamdown": "2.8.0",
+    "streamdown": "2.8.1",
     "streaming-markdown": "0.2.15",
-    "svelte": "5.59.1",
+    "svelte": "5.59.2",
     "vue": "3.5.46"
   },
   "devDependencies": {

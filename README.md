@@ -130,14 +130,14 @@ export class MessageComponent implements OnDestroy {
 | Compared on | [limmat](https://github.com/DaanRosendal/limmat#readme) | [streaming-markdown](https://github.com/thetarnav/streaming-markdown#readme) | [Streamdown](https://github.com/vercel/streamdown#readme) | [markstream-vue](https://github.com/Simon-He95/markstream-vue#readme) | [svelte-markdown](https://github.com/humanspeak/svelte-markdown#readme) | [TanStack Markdown](https://github.com/TanStack/markdown#readme) | [react-markdown](https://github.com/remarkjs/react-markdown#readme) | [marked](https://github.com/markedjs/marked#readme) |
 |---|---|---|---|---|---|---|---|---|
 | Native framework support | ✅ Any | ⚠️ DOM only | ❌ React only | ❌ Vue only | ❌ Svelte only | ❌ React only | ❌ React only | ⚠️ DOM only |
-| Runtime dependencies | ✅ 0 | ✅ 0 | ❌ 107 | ❌ 45 | ❌ 34 | ⚠️ 2 | ❌ 60 | ✅ 0 |
+| Runtime dependencies | ✅ 0 | ✅ 0 | ❌ 108 | ❌ 45 | ❌ 34 | ⚠️ 2 | ❌ 60 | ✅ 0 |
 | Safe by default | ✅ | ❌ | ✅ | ✅ | ⚠️ | ✅ | ✅ | ❌ |
 | No raw markers while streaming | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| CommonMark examples passed | ⚠️ 71% | ❌ 30% | ✅ 82% | ⚠️ 67% | ✅ 92% | ⚠️ 60% | ✅ 90% | ✅ 99% |
-| Size (gzip) | 13.7 kB | 3.3 kB | 165.6 kB | 369.3 kB | 74.9 kB | 7.4 kB | 36.8 kB | 15.9 kB |
+| CommonMark examples passed | ✅ 80% | ❌ 30% | ✅ 82% | ⚠️ 67% | ✅ 92% | ⚠️ 60% | ✅ 90% | ✅ 99% |
+| Size (gzip) | 18.5 kB | 3.3 kB | 169.3 kB | 372.5 kB | 76.6 kB | 7.4 kB | 36.9 kB | 16.8 kB |
 | Last release | Nov&nbsp;2026 | **May&nbsp;2025** | Nov&nbsp;2026 | Nov&nbsp;2026 | Nov&nbsp;2026 | Nov&nbsp;2026 | **Mar&nbsp;2025** | Nov&nbsp;2026 |
 
-Checked on 2026-11-22 against the latest releases, each in its default quick-start setup ([probes and raw results](https://github.com/DaanRosendal/limmat/blob/master/benchmarks/compare/README.md)). Open an issue or pull request if something is wrong or out of date.
+Checked on 2026-11-29 against the latest releases, each in its default quick-start setup ([probes and raw results](https://github.com/DaanRosendal/limmat/blob/master/benchmarks/compare/README.md)). Open an issue or pull request if something is wrong or out of date.
 
 <details>
 <summary>How this was measured</summary>
@@ -149,16 +149,16 @@ Checked on 2026-11-22 against the latest releases, each in its default quick-sta
 - Remote loads: Every library loads a remote markdown image without a click. Raw HTML images also load in Streamdown, markstream-vue, svelte-markdown, and marked. limmat can turn this off with `images: false`.
 - Rules: safe means no script ran and no unsafe link scheme (such as `javascript:`) was kept. The raw-markers row shows a check for none, a warning for 1 to 3 leaked constructs, and a cross for more. CommonMark scores compare tag structure and text on all 652 examples of spec 0.31.2, so they are approximate. A check is over 80 percent, a warning 50 to 80, and a cross below. Dependencies are all packages installed below the library, not counting React. Bold marks a release more than a year old.
 
-Versions: limmat 0.5.0, streaming-markdown 0.2.15, Streamdown 2.8.0, markstream-vue 2.0.29, svelte-markdown 2.3.0, TanStack Markdown 1.2.1, react-markdown 10.1.0, marked 18.2.1. Node 25.8.2, Playwright 1.65.1, Chromium 159.0.8154.6.
+Versions: limmat 0.5.0, streaming-markdown 0.2.15, Streamdown 2.8.1, markstream-vue 2.0.33, svelte-markdown 2.3.0, TanStack Markdown 1.2.1, react-markdown 10.1.0, marked 18.3.0. Node 26.13.0, Playwright 1.65.1, Chromium 159.0.8154.6.
 
 - limmat 0.5.0 (master): `createRenderer(container)` with no options, `write(chunk)` for every chunk and `end()` at the end (50 ms throttle). Size: `src/index.ts`, esbuild minify, same target as `scripts/size.mjs`. ([docs](https://github.com/DaanRosendal/limmat#readme))
 - streaming-markdown 0.2.15: `parser(default_renderer(container))`, `parser_write` for every chunk and `parser_end` at the end, no options. Size: quick-start import only, esbuild minify. ([docs](https://github.com/thetarnav/streaming-markdown#readme))
-- Streamdown 2.8.0: `<Streamdown isAnimating={true}>` while text arrives and `isAnimating={false}` once the stream has ended, as its README shows, no plugins. Size: react and react-dom excluded, initial chunks only, lazy-loaded shiki and mermaid not counted. ([docs](https://github.com/vercel/streamdown#readme))
-- markstream-vue 2.0.29: `<MarkdownRender mode="chat" :content="text so far" :final="done" :fade="false">`, with `final` set once the stream has ended, as its README shows for AI chat. Size: vue excluded, optional peers (katex, mermaid, and others) not counted. ([docs](https://github.com/Simon-He95/markstream-vue#readme))
+- Streamdown 2.8.1: `<Streamdown isAnimating={true}>` while text arrives and `isAnimating={false}` once the stream has ended, as its README shows, no plugins. Size: react and react-dom excluded, initial chunks only, lazy-loaded shiki and mermaid not counted. ([docs](https://github.com/vercel/streamdown#readme))
+- markstream-vue 2.0.33: `<MarkdownRender mode="chat" :content="text so far" :final="done" :fade="false">`, with `final` set once the stream has ended, as its README shows for AI chat. Size: vue excluded, optional peers (katex, mermaid, and others) not counted. ([docs](https://github.com/Simon-He95/markstream-vue#readme))
 - svelte-markdown 2.3.0: `<SvelteMarkdown source="" streaming />` and `writeChunk(chunk)` for every chunk, as its README shows for streaming. Size: svelte excluded. ([docs](https://github.com/humanspeak/svelte-markdown#readme))
 - TanStack Markdown 1.2.1: `<Markdown extensions={[streamingMarkdownExtension()]} frontmatter={false} headingIds={false}>` with the text so far, as its AI streaming guide shows. It parses the whole text on every update. Size: react and react-dom excluded. ([docs](https://github.com/TanStack/markdown#readme))
 - react-markdown 10.1.0: `<Markdown>{text so far}</Markdown>` rendered again on every write, no plugins, default `urlTransform`. Size: react and react-dom excluded. ([docs](https://github.com/remarkjs/react-markdown#readme))
-- marked 18.2.1: `container.innerHTML = marked.parse(text so far)` on every write, no options and no sanitizer. Size: quick-start import only, esbuild minify. ([docs](https://github.com/markedjs/marked#readme))
+- marked 18.3.0: `container.innerHTML = marked.parse(text so far)` on every write, no options and no sanitizer. Size: quick-start import only, esbuild minify. ([docs](https://github.com/markedjs/marked#readme))
 
 </details>
 <!-- compare:end -->

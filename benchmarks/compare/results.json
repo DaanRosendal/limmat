@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "checkedOn": "2026-11-22",
+  "checkedOn": "2026-11-29",
   "environment": {
-    "node": "25.8.2",
+    "node": "26.13.0",
     "playwright": "1.65.1",
     "chromium": "159.0.8154.6"
   },
@@ -16,12 +16,12 @@
       "framework": "react",
       "output": "dom",
       "directDeps": 0,
-      "gzipBytes": 13743,
+      "gzipBytes": 18518,
       "gzipNote": "`src/index.ts`, esbuild minify, same target as `scripts/size.mjs`",
       "defaultConfig": "`createRenderer(container)` with no options, `write(chunk)` for every chunk and `end()` at the end (50 ms throttle).",
       "releaseDate": "2026-11-22",
       "firstRelease": "2026-11-08",
-      "lastCommit": "2026-11-22",
+      "lastCommit": "2026-11-29",
       "totalDeps": 0,
       "probes": {
         "p1-raw-html": {
@@ -52,29 +52,29 @@
         },
         "p7-commonmark": {
           "result": "info",
-          "passed": 464,
+          "passed": 523,
           "total": 652,
-          "strict": 263,
-          "textOnly": 492
+          "strict": 268,
+          "textOnly": 558
         }
       }
     },
     {
       "id": "streamdown",
       "npm": "streamdown",
-      "version": "2.8.0",
-      "versionLabel": "2.8.0",
+      "version": "2.8.1",
+      "versionLabel": "2.8.1",
       "repo": "vercel/streamdown",
       "framework": "react",
       "output": "react",
-      "directDeps": 15,
-      "gzipBytes": 165588,
+      "directDeps": 16,
+      "gzipBytes": 169271,
       "gzipNote": "react and react-dom excluded, initial chunks only, lazy-loaded shiki and mermaid not counted",
       "defaultConfig": "`<Streamdown isAnimating={true}>` while text arrives and `isAnimating={false}` once the stream has ended, as its README shows, no plugins.",
-      "releaseDate": "2026-11-17",
+      "releaseDate": "2026-11-24",
       "firstRelease": "2025-08-14",
-      "lastCommit": "2026-11-18",
-      "totalDeps": 107,
+      "lastCommit": "2026-11-28",
+      "totalDeps": 108,
       "probes": {
         "p1-raw-html": {
           "result": "pass",
@@ -120,7 +120,7 @@
       "framework": "none",
       "output": "dom",
       "directDeps": 0,
-      "gzipBytes": 3273,
+      "gzipBytes": 3281,
       "gzipNote": "quick-start import only, esbuild minify",
       "defaultConfig": "`parser(default_renderer(container))`, `parser_write` for every chunk and `parser_end` at the end, no options.",
       "releaseDate": "2025-05-04",
@@ -166,18 +166,18 @@
     {
       "id": "markstream-vue",
       "npm": "markstream-vue",
-      "version": "2.0.29",
-      "versionLabel": "2.0.29",
+      "version": "2.0.33",
+      "versionLabel": "2.0.33",
       "repo": "Simon-He95/markstream-vue",
       "framework": "vue",
       "output": "vue",
       "directDeps": 4,
-      "gzipBytes": 369302,
+      "gzipBytes": 372509,
       "gzipNote": "vue excluded, optional peers (katex, mermaid, and others) not counted",
       "defaultConfig": "`<MarkdownRender mode=\"chat\" :content=\"text so far\" :final=\"done\" :fade=\"false\">`, with `final` set once the stream has ended, as its README shows for AI chat.",
-      "releaseDate": "2026-11-19",
+      "releaseDate": "2026-11-26",
       "firstRelease": "2025-11-25",
-      "lastCommit": "2026-11-21",
+      "lastCommit": "2026-11-27",
       "totalDeps": 45,
       "probes": {
         "p1-raw-html": {
@@ -208,10 +208,10 @@
         },
         "p7-commonmark": {
           "result": "info",
-          "passed": 438,
+          "passed": 440,
           "total": 652,
           "strict": 0,
-          "textOnly": 522
+          "textOnly": 524
         }
       }
     },
@@ -224,7 +224,7 @@
       "framework": "svelte",
       "output": "svelte",
       "directDeps": 4,
-      "gzipBytes": 74944,
+      "gzipBytes": 76553,
       "gzipNote": "svelte excluded",
       "defaultConfig": "`<SvelteMarkdown source=\"\" streaming />` and `writeChunk(chunk)` for every chunk, as its README shows for streaming.",
       "releaseDate": "2026-11-15",
@@ -276,7 +276,7 @@
       "framework": "react",
       "output": "react",
       "directDeps": 0,
-      "gzipBytes": 7358,
+      "gzipBytes": 7377,
       "gzipNote": "react and react-dom excluded",
       "defaultConfig": "`<Markdown extensions={[streamingMarkdownExtension()]} frontmatter={false} headingIds={false}>` with the text so far, as its AI streaming guide shows. It parses the whole text on every update.",
       "releaseDate": "2026-11-19",
@@ -328,7 +328,7 @@
       "framework": "react",
       "output": "react",
       "directDeps": 11,
-      "gzipBytes": 36788,
+      "gzipBytes": 36931,
       "gzipNote": "react and react-dom excluded",
       "defaultConfig": "`<Markdown>{text so far}</Markdown>` rendered again on every write, no plugins, default `urlTransform`.",
       "releaseDate": "2025-03-07",
@@ -374,18 +374,18 @@
     {
       "id": "marked",
       "npm": "marked",
-      "version": "18.2.1",
-      "versionLabel": "18.2.1",
+      "version": "18.3.0",
+      "versionLabel": "18.3.0",
       "repo": "markedjs/marked",
       "framework": "none",
       "output": "html-string",
       "directDeps": 0,
-      "gzipBytes": 15874,
+      "gzipBytes": 16836,
       "gzipNote": "quick-start import only, esbuild minify",
       "defaultConfig": "`container.innerHTML = marked.parse(text so far)` on every write, no options and no sanitizer.",
-      "releaseDate": "2026-11-16",
+      "releaseDate": "2026-11-24",
       "firstRelease": "2011-07-24",
-      "lastCommit": "2026-11-22",
+      "lastCommit": "2026-11-27",
       "totalDeps": 0,
       "probes": {
         "p1-raw-html": {
