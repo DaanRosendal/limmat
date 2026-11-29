@@ -217,4 +217,6 @@ export const CORPUS: string[] = [
   'The [Q3 report](<https://example.com/files/Q3 report.pdf>) and [a share](/share\\docs\\a.txt) are links, and so is <https://example.com?find=\\*>.\n\nThese stay text: [a](/\\evil.com), [b](<https://a b.com/>), and [c](https://a.com\\evil.com/x).\n\n[ref]: </a b/c d>\n\nA [ref] with spaces.\n',
   // Relative links, as a coding agent writes them (#35).
   'The parser lives in [inline.ts](src/inline.ts#L66), and its tests in [the syntax tests](./test/syntax.test.ts). See [Limits](#limits) below, or the [setup guide](../docs/setup.md?v=2).\n\n![Diagram](docs/flow.png)\n\nThese stay text: [one](javascript&colon;alert(1)), [two](//evil.com), and [three](x:y).\n',
+  // A list item whose text starts five columns after the marker opens with indented code (CommonMark 273, 274, 7).
+  '1.     indented code\n\n   paragraph\n\n       more code\n\n-\t\tfoo\n- next item\n',
 ];

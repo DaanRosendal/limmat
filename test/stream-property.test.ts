@@ -88,7 +88,9 @@ function block(r: R): string {
     },
     () =>
       `${spans(r, 1)}\n\n    ${words(r, 3)}${r() < 0.5 ? `\n\n      ${words(r, 2)}` : ''}${r() < 0.3 ? `\n${pick(r, ['\t', '    '])}${words(r, 2)}` : ''}`,
-  ][Math.floor(r() * 12)]();
+    // A list item whose text starts five columns or more after the marker opens with indented code.
+    () => `${pick(r, ['-     ', '1.      ', '-\t\t'])}${words(r, 2)}${r() < 0.5 ? `\n\n   ${spans(r, 1)}` : ''}\n- ${spans(r, 1)}`,
+  ][Math.floor(r() * 13)]();
 }
 
 // Math in the same places as everything else: in a sentence, a heading, a list item, a quote, a table cell, and as blocks. Letters only.

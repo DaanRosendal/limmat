@@ -725,7 +725,12 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
         const m = LI.exec(L[u.a])!;
         // A lazy line keeps its indent: with it removed, `    - x` under a list item would turn into a nested list.
         const lazyRow = (x: string, k: number) => (!!x.trim() && cols(x, c0, u.off) < u.off) || !!lz?.[u.a + 1 + k];
-        const body = [m[4] ?? '', ...L.slice(u.a + 1, u.e).map((x, k) => (lazyRow(x, k) ? x : cut(x, u.off, c0)))];
+        const mk = m[1].length + m[2].length;
+        // The text from the content column: past five columns of space it keeps the rest as indent, so it can open a code block.
+        const body = [
+          m[4] == null ? '' : cut(L[u.a].slice(mk), u.off - mk, c0 + mk),
+          ...L.slice(u.a + 1, u.e).map((x, k) => (lazyRow(x, k) ? x : cut(x, u.off, c0))),
+        ];
         const li = h('li');
         const tk = /^\[([ xX])\](?:[ \t]+|$)/.exec(body[0]);
         let lead: Element | undefined;

@@ -261,10 +261,6 @@ describe('edge cases', () => {
     expect(html(render('a ~b~ c'))).toBe('<p>a ~b~ c</p>');
     expect(html(render('a ~~b~ c'))).toBe('<p>a ~~b~ c</p>');
   });
-  it('deliberate: list item content with 5+ spaces after marker is text, where the spec makes it indented code', () => {
-    expect(html(render('-     a'))).toBe('<ul><li>a</li></ul>');
-    expect(html(render('1.      a\n        b'))).toBe('<ol><li>a\nb</li></ol>');
-  });
   it('very long language and trailing-pipe escape', () => {
     expect(render('```' + 'a'.repeat(21) + '\nx\n```').querySelector('code')!.className).toBe('');
     expect(render('| a \\|\n|--|\n| b \\|').querySelectorAll('th')[0].textContent).toBe('a |');
@@ -944,6 +940,21 @@ describe('indented code and tabs', () => {
     for (const [md, want] of cases)
       for (const split of ['whole', 'char'] as const) expect(view(md, split), `${JSON.stringify(md)} ${split}`).toBe(want);
   };
+  it('a list item whose text starts five columns or more after the marker opens with a code block', () => {
+    // CommonMark examples 273, 274, and 7: the content starts one column after the marker, and the rest is indent.
+    both([
+      [
+        '1.     indented code\n\n   paragraph\n\n       more code',
+        '<ol><li><pre>indented code</pre><p>paragraph</p><pre>more code</pre></li></ol>',
+      ],
+      [
+        '1.      indented code\n\n   paragraph\n\n       more code',
+        '<ol><li><pre> indented code</pre><p>paragraph</p><pre>more code</pre></li></ol>',
+      ],
+      ['-\t\tfoo', '<ul><li><pre>  foo</pre></li></ul>'],
+      ['-    four spaces is still text', '<ul><li>four spaces is still text</li></ul>'],
+    ]);
+  });
   it('a line indented four spaces or more, after a blank line or a block, is a code block', () => {
     both([
       ['    a simple\n      indented code block', '<pre>a simple\n  indented code block</pre>'],
