@@ -3,6 +3,7 @@ import { $, $$ } from './dom.js';
 
 const panes = $$('.pane');
 const tabs = $$('.tab');
+const dock = $('.dock');
 let current = null;
 let opener = null;
 
@@ -14,6 +15,7 @@ export function closePanel(returnFocus = true) {
   panel.classList.remove('open');
   panel.inert = true;
   for (const p of panes) p.inert = false;
+  dock.inert = false;
   for (const t of tabs) t.setAttribute('aria-expanded', 'false');
   current = null;
   if (returnFocus && opener?.isConnected) opener.focus();
@@ -30,6 +32,7 @@ export function openPanel(name, from = document.activeElement) {
   panel.inert = false;
   panel.classList.add('open');
   for (const p of panes) p.inert = true;
+  dock.inert = panel.classList.contains('full'); // a full panel covers the dock too
   for (const t of tabs) t.setAttribute('aria-expanded', String(t.dataset.panel === name));
   (name === 'paste' ? $('#custom-text') : $('.close', panel)).focus({ preventScroll: true });
 }

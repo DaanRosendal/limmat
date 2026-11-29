@@ -57,6 +57,7 @@ test('the page has no inline script, no inline style attribute, and sets no cook
   expect(found).toEqual({ inlineScripts: 0, styleAttrs: [], cookie: '', storage: 0 });
   // Inside limmat's output the only styles are a table cell's alignment and KaTeX's own sizes (both set through the CSSOM,
   // which a strict style-src allows), and they appear once the stream reaches a table or a formula, so which exist depends on timing.
+  await page.keyboard.press('Escape'); // the support panel covers the dock
   await page.click('#finish');
   const inOutput = await page.evaluate(() =>
     Array.from(document.querySelectorAll('#out [style]'))
@@ -447,8 +448,19 @@ test('panels open over the output, close with Escape, and give focus back', asyn
       .first()
       .evaluate((e) => (e as HTMLElement).inert),
   ).toBe(true);
+  // The support panel covers the dock as well, down to the dock's bottom edge, and the dock is out of the Tab order.
+  await expect(page.locator('.dock')).toHaveJSProperty('inert', true);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const [panel, dock] = ['#panel-support', '.dock'].map((s) => document.querySelector(s)!.getBoundingClientRect().bottom);
+        return Math.round(dock - panel);
+      }),
+    )
+    .toBe(16);
   await page.keyboard.press('Escape');
   await expect(page.locator('#panel-support')).not.toHaveClass(/open/);
+  await expect(page.locator('.dock')).toHaveJSProperty('inert', false);
   await expect(tab).toHaveAttribute('aria-expanded', 'false');
   await expect(tab).toBeFocused();
   expect(

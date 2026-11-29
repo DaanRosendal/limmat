@@ -7,6 +7,7 @@ body {
   height: 100%;
 }
 body {
+  position: relative;
   margin: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
@@ -96,6 +97,11 @@ body {
     opacity var(--med) var(--ease),
     transform var(--med) var(--ease),
     visibility 0s var(--med);
+}
+/* A full panel sits on the body grid instead, over the panes and the dock, because the dock does nothing for it. */
+.panel.full {
+  grid-area: 2 / 1 / 4 / 2;
+  inset: 0 20px 16px;
 }
 .panel.open {
   opacity: 1;
@@ -283,7 +289,8 @@ body {
     height: 56svh;
     min-height: 260px;
   }
-  .panel {
+  .panel,
+  .panel.full {
     position: fixed;
     inset: 12px;
   }
