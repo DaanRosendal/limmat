@@ -261,6 +261,11 @@ describe('edge cases', () => {
     expect(html(render('a ~b~ c'))).toBe('<p>a ~b~ c</p>');
     expect(html(render('a ~~b~ c'))).toBe('<p>a ~~b~ c</p>');
   });
+  it('deliberate: a link with an empty destination is its text, where the spec links to href=""', () => {
+    // An empty href reloads the page on a click, which in a chat is worse than no link.
+    expect(html(render('[link]() [a](<>) []()'))).toBe('<p>link a </p>');
+    expect(html(render('[foo]\n\n[foo]: <>'))).toBe('<p>foo</p>');
+  });
   it('very long language and trailing-pipe escape', () => {
     expect(render('```' + 'a'.repeat(21) + '\nx\n```').querySelector('code')!.className).toBe('');
     expect(render('| a \\|\n|--|\n| b \\|').querySelectorAll('th')[0].textContent).toBe('a |');
@@ -709,18 +714,19 @@ describe('entities', () => {
       ['AT&amp;T and R&#38;D', '<p>AT&amp;T and R&amp;D</p>'],
     ]);
   });
+  it('deliberate: other named references, like &copy;, &auml;, or &AMP;, stay literal, where the spec decodes all of HTML5', () => {
+    // The full HTML5 table costs several kB, and a model writes the character itself. Numeric references always decode.
+    both([['&copy; &auml; &AMP;', '<p>&amp;copy; &amp;auml; &amp;AMP;</p>']]);
+  });
   it('a code point that does not exist becomes the replacement character', () => {
     both([
       ['&#0; &#xD800; &#x110000; &#1234567;', '<p>\uFFFD \uFFFD \uFFFD \uFFFD</p>'],
       ['&#xDFFF; &#xD7FF;', '<p>\uFFFD \uD7FF</p>'],
     ]);
   });
-  it('anything that is not one of those stays literal, like the spec says for a bad reference', () => {
+  it('a reference that is not valid stays literal, as in the spec', () => {
     both([
-      [
-        '&copy; &foo; &amp &AMP; &Amp; &#; &#x; &#xZ; &#abc;',
-        '<p>&amp;copy; &amp;foo; &amp;amp &amp;AMP; &amp;Amp; &amp;#; &amp;#x; &amp;#xZ; &amp;#abc;</p>',
-      ],
+      ['&foo; &amp &Amp; &#; &#x; &#xZ; &#abc;', '<p>&amp;foo; &amp;amp &amp;Amp; &amp;#; &amp;#x; &amp;#xZ; &amp;#abc;</p>'],
       ['&#12345678; &#x1234567;', '<p>&amp;#12345678; &amp;#x1234567;</p>'],
       ['\\&amp; \\\\&amp;', '<p>&amp;amp; \\&amp;</p>'],
     ]);

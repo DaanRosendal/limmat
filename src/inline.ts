@@ -64,6 +64,8 @@ const URLRE = /(?:https?:\/\/|www\.)[^\s<\]]+/iy;
 const DOMAIN = /[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/y;
 // A numeric reference (1 to 7 digits, or x and 1 to 6 hex digits) or one of six names. The full HTML name table is too big to ship.
 const ENT = /&(?:#([0-9]{1,7})|#[xX]([0-9a-fA-F]{1,6})|(amp|lt|gt|quot|apos|nbsp));/y;
+// Only these six names decode (a deliberate difference): the full HTML5 table costs several kB, and a model writes the
+// character itself. Numeric references always decode.
 const NAMES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
 // The same references and the backslash escapes, decoded in a link destination.
 const DEST_ESC = /\\([!-/:-@[-`{-~])|&(?:#([0-9]{1,7})|#[xX]([0-9a-fA-F]{1,6})|(amp|lt|gt|quot|apos|nbsp));/g;

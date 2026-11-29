@@ -46,6 +46,7 @@ export function encodeUrl(u: string): string {
  * no-break space, or backslash before the path (see LOOSE).
  */
 export function safeUrl(raw: string, allowed: string[], internal: (path: string) => boolean): string | null {
+  // An empty URL is refused (a deliberate difference: the spec links to href=""), because a click on it reloads the page.
   if (!raw || BAD.test(raw)) return null;
   const m = SCHEME.exec(raw);
   if (LOOSE.test(head(raw, m))) return null;
