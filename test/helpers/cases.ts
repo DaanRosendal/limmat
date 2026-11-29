@@ -154,6 +154,7 @@ export const XSS: [string, string][] = [
   ['reference label with quotes', '[x]["onclick="alert(1)]\n\n["onclick="alert(1)]: /u'],
   ['image reference to js:', '![x][d]\n\n[d]: javascript:alert(1)'],
   ['reference to data: html', '[x][e]\n\n[e]: data:text/html,<script>alert(1)</script>'],
+  ['percent-encoded javascript scheme', '[x](%6A%61vascript:alert(1)) <%6A%61vascript:alert(1)>'],
 ];
 
 /** Realistic replies, one per feature area, for the chunk-split fuzz. */
@@ -196,4 +197,6 @@ export const CORPUS: string[] = [
   // Tabs after a list marker, in a quote, before a nested item, on a continuation line, and inside a fence in a list item (#25).
   '-\tfoo\n- a\n\t- b\n\n>\t\tquoted code\n\n  - item\n\n\tcontinued\n\n- make:\n\n  \x60\x60\x60make\n  all:\n  \techo hi\n  \x60\x60\x60\n',
   'Reference links: see [the docs][1], [the *guide*][Guide], and [Guide][] or [guide], but [not this][nope] or [plain words].\n\n- a [listed][2] link\n\n> [quoted][1] and ![a picture][img]\n\n| a | b |\n|---|---|\n| [in a cell][2] | x |\n\n[1]: https://example.com/docs\n[guide]: /guide "The guide"\n[2]:\n  <https://example.com/a(b)>\n  (title)\n[img]: https://example.com/a.png\n[bad]: javascript:alert(1)\n\n[^1]: not a definition, and [bad] is text\n',
+  // Percent-encoded URLs (#31): non-ASCII, brackets, a backtick, a stray %, and an IPv6 host.
+  'See [Zürich](https://x.com/Zürich), [a path](/φου "t"), <https://x.com/?s=][r]>, <https://x.com/a`b>, [pct](/a%20b%zz), and [v6](http://[::1]:8080/x[1]).\n\n![bild](https://e.com/ü.png) and [ref]\n\n[ref]: /ü\n',
 ];

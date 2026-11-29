@@ -1,10 +1,10 @@
 import { type Al, atx, BQ, cells, cols, cut, dedent4, LI, mathText, sameList, scan, spaces, type Unit, unquote } from './block';
 import { HTML_TAGS, type Inline, type MathOpts, parseDefs, parseInline } from './inline';
 import { closeTex } from './tex';
-import { safeUrl } from './url';
+import { encodeUrl, safeUrl } from './url';
 
 export interface Options {
-  /** Called when a rendered link is clicked. Return true if you handled it: limmat then calls preventDefault. If it throws, the error reaches window.onerror and the link behaves normally. */
+  /** Called when a rendered link is clicked. It gets the link's href, percent-encoded as in the page. Return true if you handled it: limmat then calls preventDefault. If it throws, the error reaches window.onerror and the link behaves normally. */
   // biome-ignore lint/suspicious/noConfusingVoidType: a callback that returns nothing must type-check
   onLinkClick?: (href: string, event: MouseEvent) => boolean | void;
   /** Site-relative paths ('/research/x/') become links only if this returns true. Default: every path is a link. A throw counts as false. It gets the raw path including any query and hash, and may be called more than once per link while the reply streams. Check the whole path, not just a prefix: '/research/../admin' starts with '/research/'. */
@@ -458,7 +458,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
         ['loading', 'lazy'],
         ['decoding', 'async'],
         ['referrerpolicy', 'no-referrer'],
-        ['src', src],
+        ['src', encodeUrl(src)],
       ])
         im.setAttribute(k, v); // src last, so the other attributes are in place when the request starts
       if (im.complete && im.naturalWidth > 0) im.classList.add(cls('image-loaded')); // from the cache: no load event may follow
@@ -478,7 +478,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       return x.k === 'a' ? null : parent;
     }
     const a = h('a', cls('link'));
-    a.setAttribute('href', href);
+    a.setAttribute('href', encodeUrl(href));
     if (newTab && /^https?:/i.test(href)) {
       a.setAttribute('target', '_blank');
       a.setAttribute('rel', 'noopener noreferrer');

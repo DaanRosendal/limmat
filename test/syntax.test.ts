@@ -1160,3 +1160,51 @@ describe('tabs count to the next multiple of four columns, wherever a line is in
     expect(b.querySelector('li code')?.textContent).toBe('\tz');
   });
 });
+
+describe('CommonMark conformance fixes (#37)', () => {
+  describe('link and image URLs are percent-encoded (#31)', () => {
+    it.each([
+      ['non-ASCII in a site path', '[a](/φου)', '<p><a href="/%CF%86%CE%BF%CF%85">a</a></p>'],
+      [
+        'non-ASCII in an absolute URL',
+        '[a](https://x.com/Zürich)',
+        '<p><a href="https://x.com/Z%C3%BCrich" target="_blank" rel="noopener noreferrer">a</a></p>',
+      ],
+      [
+        'brackets in an autolink',
+        '<https://x.com/?s=][r]>',
+        '<p><a href="https://x.com/?s=%5D%5Br%5D" target="_blank" rel="noopener noreferrer">https://x.com/?s=][r]</a></p>',
+      ],
+      [
+        'a backtick in an autolink',
+        '<https://x.com/a`b>',
+        '<p><a href="https://x.com/a%60b" target="_blank" rel="noopener noreferrer">https://x.com/a`b</a></p>',
+      ],
+      ['an existing %XX stays and a stray % is encoded', '[a](/a%20b%zz)', '<p><a href="/a%20b%25zz">a</a></p>'],
+      [
+        'deliberate: an IPv6 host keeps its brackets, which commonmark.js encodes into a URL no browser opens',
+        '[a](http://[::1]:8080/x[1])',
+        '<p><a href="http://[::1]:8080/x%5B1%5D" target="_blank" rel="noopener noreferrer">a</a></p>',
+      ],
+      ['a reference definition', '[a]\n\n[a]: /ü', '<p><a href="/%C3%BC">a</a></p>'],
+    ])('%s', (_, md, want) => {
+      expect(html(render(md))).toBe(want);
+    });
+
+    it('an image src is encoded too', () => {
+      expect(render('![a](https://e.com/ü.png)').querySelector('img')?.getAttribute('src')).toBe('https://e.com/%C3%BC.png');
+    });
+
+    it('isInternalPath sees the raw path and onLinkClick the encoded href', () => {
+      const paths = new Set<string>();
+      const clicks: string[] = [];
+      const root = render('[a](/ü)', 'whole', {
+        isInternalPath: (p) => (paths.add(p), true),
+        onLinkClick: (href) => (clicks.push(href), true),
+      });
+      root.querySelector('a')?.click();
+      expect([...paths]).toEqual(['/ü']);
+      expect(clicks).toEqual(['/%C3%BC']);
+    });
+  });
+});
