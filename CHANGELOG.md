@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Link and image URLs are percent-encoded as in CommonMark, so `[a](/Zürich)` links to `/Z%C3%BCrich`. `onLinkClick` gets the encoded href, and `isInternalPath` still gets the raw path.
 - A shortcut reference with emphasis inside, such as `[*the* guide]`, becomes a link once it is defined, as in CommonMark.
 - An escaped `\>` no longer closes a `<...>` link destination, and a reference to a label that is never defined, like `[a][b\!]`, shows its escapes resolved.
+- A paragraph of only link reference definitions is no longer turned into a heading by a `===` or `---` line below it, as in CommonMark.
 
 ## [0.6.0] - 2026-11-29
 

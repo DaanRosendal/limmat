@@ -1,4 +1,5 @@
 // Block scanner: lines to units. Forward-only, so a unit followed by a unit that starts on a complete line is final.
+import { parseDefs } from './inline';
 /** Column alignments of a table: 'left', 'center', 'right', or null. */
 export type Al = (string | null)[];
 /** Line range shared by every unit. Lines are indexes into the array passed to scan(). */
@@ -29,6 +30,15 @@ const STAR_BOLD = /^ {0,3}\*[ \t]+\*{2,}$/;
 const BARE = /^ {0,3}(?:[-*+]|\d{1,9}[.)])$/;
 // The underline of a setext heading: one run of = (level 1) or - (level 2), which may not be a lazy line.
 const SETEXT = /^ {0,3}(=+|-+)[ \t]*$/;
+
+/** True if lines a to e - 1 are only link reference definitions, so an underline below them has no text to make a heading. */
+function defsOnly(L: string[], a: number, e: number): boolean {
+  if (L[a].trimStart()[0] !== '[') return false;
+  const t = L.slice(a, e)
+    .map((x) => x.trimStart())
+    .join('\n');
+  return parseDefs(t, false).end >= t.length;
+}
 const HR = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 export const BQ = /^ {0,3}>/;
 const PIPE = /^ {0,3}\|/;
@@ -637,10 +647,12 @@ export function scan(
       for (; j < n && L[j].trim(); j++) {
         const ul = lazy(j) ? null : SETEXT.exec(L[j]);
         if (ul) {
-          // An underline still arriving may grow into text (`==x`), so it waits. A finished one turns the paragraph into a heading.
+          // An underline still arriving may grow into text (`==x`), so it waits. A finished one turns the paragraph into a heading,
+          // unless the paragraph is only link reference definitions: then there is no text to underline, and the line is read as
+          // any other (`===` is text, `---` a thematic break), as in CommonMark.
           if (!final && partial && j === n - 1) wait = j;
-          else se = ul[1][0] === '=' ? 1 : 2;
-          break;
+          else if (!defsOnly(L, i, j)) se = ul[1][0] === '=' ? 1 : 2;
+          if (wait >= 0 || se) break;
         }
         const d = L[j].includes('|') && !lazy(j + 1) ? pipeHead(L, j, partial, final) : 0;
         if (d) {

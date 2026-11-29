@@ -203,4 +203,6 @@ export const CORPUS: string[] = [
   'See [*the guide* here] and [[**bold** ref]], ![*an* image], *a [*b*] c*, *x [a*b] and [**a*] or [*undefined* one].\n\n- a [*listed* ref]\n\n[*the guide* here]: /guide\n[**bold** ref]: https://example.com/b\n[*an* image]: https://example.com/a.png\n[*b*]: /b\n[a*b]: /ab\n[**a*]: /x\n[*listed* ref]: /l\n',
   // Escapes in link destinations and references (#33).
   'An [escaped](<foo\\>) close, a [closed](</u\\>x>) one, [bar][foo\\!] with no definition, and [a](<b\\\nc>) over a line.\n\n[def]: <d\\>e>\n\n[def]\n',
+  // Definitions above a setext underline (#34): no heading, and a heading once text comes before it.
+  '[foo]: /url\n===\n[foo] after an equals line.\n\n[bar]: /b\n---\n[bar] after a rule.\n\n[baz]: /z\nA real heading\n==============\n\n> [q]: /q\n> ===\n> [q]\n\n- [i]: /i\n  ---\n  [i]\n',
 ];

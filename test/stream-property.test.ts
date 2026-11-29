@@ -153,6 +153,9 @@ function refBlock(r: R): string {
     () => `${words(r, 2)} ${ref()} ${words(r, 1)}.`,
     () => def(),
     () => `${def()}\n${def()}\n${words(r, 2)}`,
+    // Only definitions above an underline: no heading, and `---` is a thematic break (#34). `===` and `--` are text there, which
+    // the marker check cannot tell from a raw underline, so test/syntax.test.ts and the corpus cover them.
+    () => `${def()}\n---\n${words(r, 1)} [${lab()}][]`,
     () => `- ${words(r, 1)} ${ref()}\n- ${def()}`,
     () => `> ${ref()} ${words(r, 1)}\n>\n> ${def()}`,
     () => `| a | b |\n|---|---|\n| ${ref()} | ${words(r, 1)} |`,
@@ -161,7 +164,7 @@ function refBlock(r: R): string {
     () => `![${words(r, 1)}][${lab()}]`,
     // Emphasis inside a shortcut, which pairs inside its brackets (#32).
     () => `[*Em* x]: /e\n\n${words(r, 1)} [*Em* x] and *${words(r, 1)} [*Em* x] ${words(r, 1)}*`,
-  ][Math.floor(r() * 10)]();
+  ][Math.floor(r() * 11)]();
 }
 const genRefBlocks = (r: R) => Array.from({ length: 2 + Math.floor(r() * 4) }, () => (r() < 0.6 ? refBlock(r) : block(r)));
 const genCiteBlocks = (r: R) => Array.from({ length: 2 + Math.floor(r() * 4) }, () => (r() < 0.6 ? citeBlock(r) : block(r)));

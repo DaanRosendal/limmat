@@ -1243,4 +1243,21 @@ describe('CommonMark conformance fixes (#37)', () => {
       expect(html(render(md))).toBe(want);
     });
   });
+
+  describe('a paragraph of only definitions takes no setext underline (#34)', () => {
+    it.each([
+      ['= stays paragraph text', '[foo]: /url\n===\n[foo]', '<p>===\n<a href="/url">foo</a></p>'],
+      [
+        '- is a thematic break (micromark; commonmark.js adds an empty paragraph before it)',
+        '[foo]: /url\n---\n[foo]',
+        '<hr><p><a href="/url">foo</a></p>',
+      ],
+      ['a line of text before it is still a heading', '[foo]: /url\nbar\n===', '<h1>bar</h1>'],
+      ['a short - underline is text', '[foo]: /url\n--\n[foo]', '<p>--\n<a href="/url">foo</a></p>'],
+      ['in a list item', '- [a]: /u\n  ===\n  [a]', '<ul><li>===\n<a href="/u">a</a></li></ul>'],
+      ['in a block quote', '> [foo]: /url\n> ===\n> [foo]', '<blockquote><p>===\n<a href="/url">foo</a></p></blockquote>'],
+    ])('%s', (_, md, want) => {
+      expect(html(render(md))).toBe(want);
+    });
+  });
 });

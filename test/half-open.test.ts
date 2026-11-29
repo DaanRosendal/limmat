@@ -76,6 +76,8 @@ const cases: [string, string, string][] = [
   ['open list item', '- one\n- tw', '<ul><li>one</li><li>tw</li></ul>'],
   ['open nested list', '- a\n  - b\n  - c', '<ul><li>a<ul><li>b</li><li>c</li></ul></li></ul>'],
   ['open blockquote', '> quote *it', '<blockquote><p>quote <em>it</em></p></blockquote>'],
+  ['an underline below only definitions waits while it arrives (#34)', '[foo]: /url\n==', ''],
+  ['a finished = underline below only definitions is text (#34)', '[foo]: /url\n===\n[fo', '<p>===\nfo</p>'],
 ];
 
 describe('half-open constructs show no raw markers', () => {
