@@ -5,7 +5,7 @@
     "scope": "in"
   },
   "Backslash escapes": {
-    "pass": 10,
+    "pass": 11,
     "total": 13,
     "scope": "in"
   },
@@ -50,9 +50,9 @@
     "scope": "out"
   },
   "Link reference definitions": {
-    "pass": 6,
+    "pass": 18,
     "total": 27,
-    "scope": "out"
+    "scope": "in"
   },
   "Paragraphs": {
     "pass": 8,
@@ -75,14 +75,14 @@
     "scope": "in"
   },
   "Lists": {
-    "pass": 23,
+    "pass": 24,
     "total": 26,
     "scope": "in"
   },
   "Inlines": {
     "pass": 1,
     "total": 1,
-    "scope": "out"
+    "scope": "in"
   },
   "Code spans": {
     "pass": 20,
@@ -95,12 +95,12 @@
     "scope": "in"
   },
   "Links": {
-    "pass": 26,
+    "pass": 56,
     "total": 90,
     "scope": "in"
   },
   "Images": {
-    "pass": 6,
+    "pass": 16,
     "total": 22,
     "scope": "in"
   },

@@ -147,6 +147,13 @@ export const XSS: [string, string][] = [
   ['display math script', '$$\n<script>alert(1)</script>\n$$'],
   ['math href js:', '$\\href{javascript:alert(1)}{x}$'],
   ['math environment script', '\\begin{cases}\n<script>alert(1)</script>\n\\end{cases}'],
+  ['reference to js:', '[x][a] and [a] and [a][]\n\n[a]: javascript:alert(1)'],
+  ['reference defined after use as js:', '[x][b]\n\n[b]: <javascript:alert(1)> "t"'],
+  ['reference with an encoded js: destination', '[x][c]\n\n[c]: &#106;avascript:alert(1)'],
+  ['reference label with markup', '[x][<img src=x onerror=alert(1)>]\n\n[<img src=x onerror=alert(1)>]: /u'],
+  ['reference label with quotes', '[x]["onclick="alert(1)]\n\n["onclick="alert(1)]: /u'],
+  ['image reference to js:', '![x][d]\n\n[d]: javascript:alert(1)'],
+  ['reference to data: html', '[x][e]\n\n[e]: data:text/html,<script>alert(1)</script>'],
 ];
 
 /** Realistic replies, one per feature area, for the chunk-split fuzz. */
@@ -188,4 +195,5 @@ export const CORPUS: string[] = [
   'Small list and line fixes:\n\nOne trailing space \nis dropped, two  \nmake a break.\n\n-\n\n  text after an empty item\n\n- Bar\n  ---\n  baz\n\n- a\n  ```\n  x\n  ```\n  after the fence\n\n1.\n  continues the empty item\n',
   // Tabs after a list marker, in a quote, before a nested item, on a continuation line, and inside a fence in a list item (#25).
   '-\tfoo\n- a\n\t- b\n\n>\t\tquoted code\n\n  - item\n\n\tcontinued\n\n- make:\n\n  \x60\x60\x60make\n  all:\n  \techo hi\n  \x60\x60\x60\n',
+  'Reference links: see [the docs][1], [the *guide*][Guide], and [Guide][] or [guide], but [not this][nope] or [plain words].\n\n- a [listed][2] link\n\n> [quoted][1] and ![a picture][img]\n\n| a | b |\n|---|---|\n| [in a cell][2] | x |\n\n[1]: https://example.com/docs\n[guide]: /guide "The guide"\n[2]:\n  <https://example.com/a(b)>\n  (title)\n[img]: https://example.com/a.png\n[bad]: javascript:alert(1)\n\n[^1]: not a definition, and [bad] is text\n',
 ];

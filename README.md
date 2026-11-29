@@ -17,7 +17,7 @@ Streaming markdown for LLM chat. Half-typed syntax like `[docs](https://example`
 - **Predictable.** However the text is cut into chunks, the page ends up the same as rendering it all at once.
 - **Safe.** It builds DOM nodes, never HTML strings, so hostile text stays text. Remote images load by default, so limit them with `images` (see [Safety](#safety)).
 - **Any framework.** Ready-made components for React, Vue, Svelte, and Solid. Angular and plain JavaScript take any DOM element.
-- **Small and fast.** 16.9 kB gzip and no dependencies ([how it compares](#how-it-compares)). A 100 KB reply streamed in small chunks takes about 20 ms in total in Chromium.
+- **Small and fast.** 18.5 kB gzip and no dependencies ([how it compares](#how-it-compares)). A 100 KB reply streamed in small chunks takes about 20 ms in total in Chromium.
 
 ## Install and usage
 
@@ -177,10 +177,10 @@ limmat follows [CommonMark](https://spec.commonmark.org/0.31.2/) and GFM for the
 | Footnotes (`[^1]`) | ✅&nbsp;Supported | Opt-in through `footnotes`. Notes stay where they are written instead of moving to the end. |
 | Citations (`[1]`) | ✅&nbsp;Supported | Opt-in through `citations`. limmat knows no URLs: `onCitationClick` reports which one was clicked. |
 | Lists | ⚠️&nbsp;Partial | Nesting works. A blank line makes an item loose, and earlier items stay tight. |
-| Links and bare URLs | ⚠️&nbsp;Partial | Only http, https, and mailto. Titles are dropped. Unsafe URLs show as text. |
+| Links, reference links, and bare URLs | ⚠️&nbsp;Partial | Only http, https, and mailto. Titles are dropped. Unsafe URLs show as text. |
 | Images | ⚠️&nbsp;Partial | On by default and loaded without a click, so limit them with `images`. No titles. |
 | Raw HTML | ⚠️&nbsp;Partial | Shown as text, except a few tags like `<kbd>` and `<sub>`. |
-| Reference links, emoji codes | ❌&nbsp;Not&nbsp;yet | Shown as text. |
+| Emoji codes | ❌&nbsp;Not&nbsp;yet | Shown as text. |
 <!-- support:end -->
 
 The [demo](https://limmat.daanrosendal.com/#whats-supported) lists the CommonMark examples passed for every feature.

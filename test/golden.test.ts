@@ -20,6 +20,7 @@ const docs: Record<string, string> = {
   setext: CORPUS.find((d) => d.startsWith('Setext:'))!,
   indented: CORPUS.find((d) => d.startsWith('Indented code:'))!,
   math: CORPUS.find((d) => d.startsWith('Math (plain text'))!, // math is off here: plain text
+  references: CORPUS.find((d) => d.startsWith('Reference links:'))!,
 };
 
 describe('golden output', () => {

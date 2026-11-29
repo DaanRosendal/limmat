@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - `footnotes: true` turns `[^1]` into a numbered link and `[^1]: text` into a note with a link back, numbered in the order they are referenced, as on GitHub. Notes stay where the model wrote them.
 - `citations: true` turns `[1]`, `[1, 2]`, and `[web:1]` into small buttons for answers that cite sources by number, and `onCitationClick` tells you which one was clicked.
+- Reference links such as `[the docs][1]` with `[1]: https://example.com` become links, also when the definition comes at the end of the message, and the definition lines are hidden.
 
 ### Changed
 

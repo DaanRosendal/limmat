@@ -412,11 +412,17 @@ test('the support panel has a CommonMark group with a count on every row and a g
   expect(cells.filter((c) => c.group === 'commonmark').length).toBeGreaterThan(10);
   expect(cells.filter((c) => c.group === 'beyond').length).toBeGreaterThan(5);
   // A filter hides a group heading when none of its rows is left.
-  await page.click('[data-filter="not-yet"]');
-  await expect(heads.nth(0)).toBeVisible();
-  await expect(heads.nth(1)).toBeVisible();
-  await page.click('[data-filter="supported"]');
-  await expect(heads.nth(1)).toBeVisible();
+  const rows = await page
+    .locator('#support-table tbody tr[data-status]')
+    .evaluateAll((trs) => trs.map((t) => [(t as HTMLElement).dataset.group, (t as HTMLElement).dataset.status]));
+  const has = (g: string, s: string) => rows.some(([rg, rs]) => rg === g && rs === s);
+  expect(rows.some(([, s]) => s === 'not-yet')).toBe(true);
+  for (const f of ['not-yet', 'supported']) {
+    await page.click(`[data-filter="${f}"]`);
+    for (const [i, g] of ['commonmark', 'beyond'].entries())
+      if (has(g, f)) await expect(heads.nth(i)).toBeVisible();
+      else await expect(heads.nth(i)).toBeHidden();
+  }
 });
 
 test('a link ending in #whats-supported opens the support panel', async ({ page }) => {

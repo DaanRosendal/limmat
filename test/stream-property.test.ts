@@ -143,6 +143,25 @@ function citeBlock(r: R): string {
     () => `**${words(r, 1)}${c()}** and *${words(r, 1)}* ${c()}`,
   ][Math.floor(r() * 6)]();
 }
+// Reference links: full and collapsed references anywhere, definitions before or after them (or none), and shortcuts only after
+// their definition, because a shortcut shows as written (brackets and all) until its definition arrives.
+function refBlock(r: R): string {
+  const lab = () => pick(r, ['1', '2', 'Docs', 'a  B']);
+  const ref = () => pick(r, [() => `[${words(r, 1)}][${lab()}]`, () => `[${lab()}][]`, () => `[*${words(r, 1)}*][${lab()}]`])();
+  const def = () => `[${lab()}]: ${pick(r, ['https://e.com/x', '/p', '<https://e.com/a(b)>', 'https://e.com/y "t"', '/q\n  (title)'])}`;
+  return [
+    () => `${words(r, 2)} ${ref()} ${words(r, 1)}.`,
+    () => def(),
+    () => `${def()}\n${def()}\n${words(r, 2)}`,
+    () => `- ${words(r, 1)} ${ref()}\n- ${def()}`,
+    () => `> ${ref()} ${words(r, 1)}\n>\n> ${def()}`,
+    () => `| a | b |\n|---|---|\n| ${ref()} | ${words(r, 1)} |`,
+    () => `${'#'.repeat(1 + Math.floor(r() * 3))} ${ref()}`,
+    () => `[Docs]: /d\n\n${words(r, 1)} [docs] ${words(r, 1)}`,
+    () => `![${words(r, 1)}][${lab()}]`,
+  ][Math.floor(r() * 9)]();
+}
+const genRefBlocks = (r: R) => Array.from({ length: 2 + Math.floor(r() * 4) }, () => (r() < 0.6 ? refBlock(r) : block(r)));
 const genCiteBlocks = (r: R) => Array.from({ length: 2 + Math.floor(r() * 4) }, () => (r() < 0.6 ? citeBlock(r) : block(r)));
 const genFnBlocks = (r: R) => Array.from({ length: 2 + Math.floor(r() * 4) }, () => (r() < 0.6 ? fnBlock(r) : block(r)));
 // Footnote ids carry a number per renderer.
@@ -217,6 +236,7 @@ describe('streaming property test', () => {
     },
     { name: 'footnotes on', opts: { footnotes: true } as Options, leak: MARKERS, gen: genFnBlocks },
     { name: 'citations on', opts: { citations: true } as Options, leak: MARKERS, gen: genCiteBlocks },
+    { name: 'reference links', opts: {} as Options, leak: MARKERS, gen: genRefBlocks },
   ];
   for (const v of variants)
     it(`keeps the properties on random documents (${v.name})`, () => {

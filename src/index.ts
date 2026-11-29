@@ -1,5 +1,5 @@
 import { type Al, atx, BQ, cells, cols, cut, dedent4, LI, mathText, sameList, scan, spaces, type Unit, unquote } from './block';
-import { HTML_TAGS, type Inline, type MathOpts, parseInline } from './inline';
+import { HTML_TAGS, type Inline, type MathOpts, parseDefs, parseInline } from './inline';
 import { closeTex } from './tex';
 import { safeUrl } from './url';
 
@@ -114,6 +114,7 @@ interface Entry {
   sub?: St; // an open <details>: the incremental state of its inside
   hk?: string; // what the open <details> was opened with (opener, summary), a change rebuilds it
   f0: number; // where this unit's footnote uses start in the log, which a rebuild of it rolls back to
+  r0: number; // the same for the reference links it left waiting for a definition
 }
 interface Built {
   n: Element;
@@ -121,9 +122,11 @@ interface Built {
   code?: HTMLElement;
   lo?: boolean; // a list item that is loose
   num?: number; // a footnote's number
+  x?: true; // shows nothing: a paragraph of link reference definitions
 }
 
 const MAX_DEPTH = 12;
+const MAX_DEFS = 1000; // link reference definitions kept per message, so a hostile one cannot make every label a lookup in a huge map
 // What reaches the `renderMath` hook: no formula over 2000 characters, and in one message at most 200 formulas and 20000 characters of tex.
 const MAX_TEX = 2000;
 const MAX_SPANS = 200;
@@ -240,6 +243,43 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       if (!--r[2]) fnMap.delete(k);
     }
   };
+  // Reference links. A definition (`[label]: url`) usually comes after the text that uses it, which may be frozen by then. So a
+  // reference with no definition yet is drawn as a link with no destination (or, for a shortcut `[label]`, as its text), logged
+  // here, and patched in place when its definition arrives: the block is never rebuilt. The log rolls back with a rebuild, like
+  // the footnote log, and end() turns full references that never got a definition back into their text.
+  type Wait = { k: string; ns: ChildNode[]; x: Extract<Inline, { k: 'l' }>; done?: true };
+  const refs = new Map<string, string>(); // label to destination, the first definition of each, at most MAX_DEFS
+  const refLog: Wait[] = [];
+  const refWait = new Map<string, Wait[]>();
+  const refBack = (to: number) => {
+    while (refLog.length > to) refWait.get(refLog.pop()!.k)?.pop();
+  };
+  const defRef = (k: string, href: string) => {
+    if (refs.has(k) || refs.size >= MAX_DEFS) return;
+    refs.set(k, href);
+    for (const w of refWait.get(k) ?? []) {
+      if (w.done) continue;
+      w.done = true;
+      const box = h('span');
+      const into = linkOut(box, { ...w.x, href }, false);
+      const one = w.ns.length === 1 && w.x.sc; // a shortcut of plain text, drawn as one text node
+      const kids = one ? [] : w.x.sc ? w.ns.slice(1, -1) : Array.from(w.ns[0].childNodes);
+      if (into) into.append(...(one ? [plain(w.x.kids)] : kids));
+      else for (const c of kids) c.remove();
+      w.ns[0].replaceWith(...Array.from(box.childNodes));
+      if (w.x.sc && !one) w.ns[w.ns.length - 1].remove(); // the closing bracket
+    }
+  };
+  /** A paragraph's text without the definitions at its start, which it registers, or null when nothing is left to show. `grow`: its last line is not complete yet. */
+  const para = (ls: string[], spec: boolean, grow: boolean): string | null => {
+    const t = joinTrim(ls);
+    if (t[0] !== '[') return t;
+    // where the last line starts in `t` when it is still arriving (a blank last line is trimmed off, so then all of `t` is complete)
+    const gl = grow ? ls.slice(0, -1).reduce((a, x) => a + x.trimStart().length + 1, 0) : Infinity;
+    const r = parseDefs(t, spec, gl);
+    for (const [k, v] of r.defs) defRef(k, v);
+    return (r.hold ? '' : t.slice(r.end)) || null;
+  };
   const timers = new Set<ReturnType<typeof setTimeout>>();
 
   const opened = new WeakSet<Element>(); // <details> elements limmat opened itself: the author wrote `open`, or the block never closed
@@ -293,7 +333,9 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
             ? n.raw
             : n.k === 'br'
               ? ' '
-              : plain(n.kids),
+              : n.k === 'l' && n.ref !== undefined && !refs.has(n.ref)
+                ? (n.img ? '![' : '[') + plain(n.kids) + (n.sc ? ']' : n.tl)
+                : plain(n.kids),
       )
       .join('');
 
@@ -396,9 +438,86 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
   }
 
   function inline(parent: Element, s: string, spec: boolean) {
-    const st: { nodes: Inline[]; i: number; el: Element; il: boolean }[] = [
-      { nodes: parseInline(s, spec, tags, mathOpts, ix), i: 0, el: parent, il: false },
-    ];
+    emit(parent, parseInline(s, spec, tags, mathOpts, ix), false);
+  }
+
+  /** A link, image, or autolink: appends what it shows to `parent`, and returns where its text goes (or null when it has none). */
+  function linkOut(parent: Element, x: Extract<Inline, { k: 'l' | 'a' }>, il: boolean): Element | null {
+    const isImg = x.k === 'l' && x.img;
+    const src = x.k === 'l' && isImg ? imageSrc(x.href) : null;
+    if (x.k === 'l' && src) {
+      const alt = plain(x.kids);
+      const kept = imgPool?.get(`${src}\n${alt}`)?.shift();
+      if (kept) {
+        parent.append(kept);
+        return null;
+      }
+      const im = h('img', cls('image')) as HTMLImageElement;
+      for (const [k, v] of [
+        ['alt', alt],
+        ['loading', 'lazy'],
+        ['decoding', 'async'],
+        ['referrerpolicy', 'no-referrer'],
+        ['src', src],
+      ])
+        im.setAttribute(k, v); // src last, so the other attributes are in place when the request starts
+      if (im.complete && im.naturalWidth > 0) im.classList.add(cls('image-loaded')); // from the cache: no load event may follow
+      parent.append(im);
+      return null;
+    }
+    if (isImg && !il) {
+      // An image that is not shown (images off, an origin or a URL that is refused) says so, then gives its alt text.
+      const b = h('span', cls('image-blocked'));
+      b.append(label.imageNotShown + (x.k === 'l' && x.kids.length ? ': ' : ''));
+      parent.append(b);
+      return b;
+    }
+    const href = isImg ? null : safeUrl(x.href, protocols, internal);
+    if (!href || il) {
+      if (x.k === 'a') parent.append(x.ang && !href ? `<${x.s}>` : x.s);
+      return x.k === 'a' ? null : parent;
+    }
+    const a = h('a', cls('link'));
+    a.setAttribute('href', href);
+    if (newTab && /^https?:/i.test(href)) {
+      a.setAttribute('target', '_blank');
+      a.setAttribute('rel', 'noopener noreferrer');
+    }
+    parent.append(a);
+    if (x.k === 'a') a.append(x.s);
+    return x.k === 'a' ? null : a;
+  }
+
+  /** A reference link whose label has no definition yet. */
+  function waitRef(parent: Element, x: Extract<Inline, { k: 'l' }>, il: boolean) {
+    if (x.sc && x.kids.every((k) => k.k === 't')) {
+      // A shortcut shows as written, brackets and all, because most bracketed text is not a link. Plain text is one node.
+      const t = doc.createTextNode((x.img ? '![' : '[') + plain(x.kids) + ']');
+      parent.append(t);
+      if (!il) wait({ k: x.ref!, ns: [t], x });
+    } else if (x.sc) {
+      const box = h('span');
+      emit(box, x.kids, il);
+      const ns: ChildNode[] = [doc.createTextNode(x.img ? '![' : '['), ...Array.from(box.childNodes), doc.createTextNode(']')];
+      parent.append(...ns);
+      if (!il) wait({ k: x.ref!, ns, x });
+    } else if (il) emit(parent, x.kids, true);
+    else {
+      const a = h('a', cls('ref'));
+      parent.append(a);
+      emit(a, x.kids, true);
+      if (x.ref) wait({ k: x.ref, ns: [a], x });
+    }
+  }
+  const wait = (w: Wait) => {
+    refLog.push(w);
+    const l = refWait.get(w.k);
+    if (l) l.push(w);
+    else refWait.set(w.k, [w]);
+  };
+
+  function emit(parent: Element, nodes: Inline[], il: boolean) {
+    const st: { nodes: Inline[]; i: number; el: Element; il: boolean }[] = [{ nodes, i: 0, el: parent, il }];
     while (st.length) {
       const f = st[st.length - 1];
       if (f.i >= f.nodes.length) {
@@ -440,51 +559,17 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
         f.el.append(el);
         st.push({ nodes: x.kids, i: 0, el, il: f.il });
       } else {
-        const isImg = x.k === 'l' && x.img;
-        const src = x.k === 'l' && isImg ? imageSrc(x.href) : null;
-        if (x.k === 'l' && src) {
-          const alt = plain(x.kids);
-          const kept = imgPool?.get(`${src}\n${alt}`)?.shift();
-          if (kept) {
-            f.el.append(kept);
+        let y = x;
+        if (y.k === 'l' && y.ref !== undefined) {
+          const d = refs.get(y.ref);
+          if (d === undefined) {
+            waitRef(f.el, y, f.il);
             continue;
           }
-          const im = h('img', cls('image')) as HTMLImageElement;
-          for (const [k, v] of [
-            ['alt', alt],
-            ['loading', 'lazy'],
-            ['decoding', 'async'],
-            ['referrerpolicy', 'no-referrer'],
-            ['src', src],
-          ])
-            im.setAttribute(k, v); // src last, so the other attributes are in place when the request starts
-          if (im.complete && im.naturalWidth > 0) im.classList.add(cls('image-loaded')); // from the cache: no load event may follow
-          f.el.append(im);
-          continue;
+          y = { ...y, href: d };
         }
-        if (isImg && !f.il) {
-          // An image that is not shown (images off, an origin or a URL that is refused) says so, then gives its alt text.
-          const b = h('span', cls('image-blocked'));
-          b.append(label.imageNotShown + (x.k === 'l' && x.kids.length ? ': ' : ''));
-          f.el.append(b);
-          st.push({ nodes: x.kids, i: 0, el: b, il: true });
-          continue;
-        }
-        const href = isImg ? null : safeUrl(x.href, protocols, internal);
-        if (!href || f.il) {
-          if (x.k === 'a') f.el.append(x.ang && !href ? `<${x.s}>` : x.s);
-          else st.push({ nodes: x.kids, i: 0, el: f.el, il: true });
-        } else {
-          const a = h('a', cls('link'));
-          a.setAttribute('href', href);
-          if (newTab && /^https?:/i.test(href)) {
-            a.setAttribute('target', '_blank');
-            a.setAttribute('rel', 'noopener noreferrer');
-          }
-          f.el.append(a);
-          if (x.k === 'a') a.append(x.s);
-          else st.push({ nodes: x.kids, i: 0, el: a, il: true });
-        }
+        const into = linkOut(f.el, y, f.il);
+        if (into && y.k === 'l') st.push({ nodes: y.kids, i: 0, el: into, il: true });
       }
     }
   }
@@ -531,12 +616,17 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     switch (u.k) {
       case 'p': {
         const el = h('p');
-        inline(el, joinTrim(L.slice(u.a, u.e)), spec);
+        const t = para(L.slice(u.a, u.e), spec, part && u.e === L.length);
+        if (t === null) return { n: el, x: true };
+        inline(el, t, spec);
         return { n: el };
       }
       case 'h': {
-        const el = h('h' + u.lv);
-        inline(el, u.se ? joinTrim(L.slice(u.a, u.e - 1)) : atx(L[u.a])![1], spec);
+        // An underlined heading's text is a paragraph first, so definitions at its start are taken out the same way. With
+        // nothing left, the underline is text.
+        const t = u.se ? para(L.slice(u.a, u.e - 1), spec, false) : atx(L[u.a])![1];
+        const el = h(t === null ? 'p' : 'h' + u.lv);
+        inline(el, t ?? L[u.e - 1].trim(), spec);
         return { n: el };
       }
       case 'hr':
@@ -601,7 +691,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
           spec,
           0,
           hl,
-          part,
+          part && u.e === L.length, // the inner lines end before a line that is still arriving
           rows.map((x, k) => !BQ.test(x) || !!lz?.[u.a + k]).slice(from),
           undefined,
           qc,
@@ -626,7 +716,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
           spec && !u.closed,
           0,
           hl,
-          part,
+          part && !u.closed && u.e === L.length,
           lz?.slice(u.bs, u.closed ? u.e - 1 : u.e),
         );
         return { n: el };
@@ -658,7 +748,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
           spec,
           u.sep || u.inh ? 2 : 1,
           hl,
-          part,
+          part && u.e === L.length,
           [!!lz?.[u.a], ...rows.map(lazyRow)],
           lead,
           (c0 + u.off) % 4,
@@ -673,7 +763,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
         const lazyRow = (x: string, k: number) => (!!x.trim() && cols(x, c0, 4) < 4) || !!lz?.[u.a + 1 + k];
         const rows = L.slice(u.a + 1, u.e);
         const body = [L[u.a].slice(u.fo), ...rows.map((x, k) => (lazyRow(x, k) ? x : cut(x, 4, c0)))];
-        blocks(body, li, depth + 1, spec, 0, hl, part, [!!lz?.[u.a], ...rows.map(lazyRow)], undefined, c0);
+        blocks(body, li, depth + 1, spec, 0, hl, part && u.e === L.length, [!!lz?.[u.a], ...rows.map(lazyRow)], undefined, c0);
         // A link back to each reference before it, at the end of the last paragraph, as on GitHub.
         const last = li.lastElementChild;
         const into = last?.localName === 'p' ? last : li;
@@ -722,6 +812,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
   }
 
   function place(root: Element, ctx: Ctx, u: Unit, b: Built): { ctx: Ctx; made?: Element } {
+    if (b.x) return { ctx: null }; // definitions only: nothing to show, and like any paragraph it ends a list
     if (u.k === 'li') {
       if (ctx && ctx.k === 'l' && ctx.ord === u.ord && ctx.mk === u.mk) {
         ctx.el.append(b.n);
@@ -787,10 +878,15 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       const sp = spec && i === U.length - 1; // only the last block can still be growing
       if (unwrap && u.k === 'p' && (i === 0 || !loose)) {
         // In a tight item no paragraph has a <p>, not only the first one (a paragraph can follow a heading, a fence, or a rule).
+        const t = para(L.slice(u.a, u.e), sp, part && u.e === L.length);
+        if (t === null) {
+          if (lead && i === 0) parent.append(lead);
+          return;
+        }
         const into = loose ? h('p') : parent;
         if (loose) parent.append(into);
         if (lead && i === 0) into.append(lead);
-        return inline(into, joinTrim(L.slice(u.a, u.e)), sp);
+        return inline(into, t, sp);
       }
       inherit(ctx, u);
       ctx = place(parent, ctx, u, build(u, L, sp, depth, true, hl, part && u.b === L.length, lz, c0)).ctx;
@@ -837,12 +933,19 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       const spec = !final && i === U.length - 1;
       const t = L.slice(u.a, u.e).join('\n');
       const pt = partial && !final && u.b === L.length && (u.k === 'q' || u.k === 'li' || u.k === 'd' || u.k === 'm' || u.k === 'n');
+      // Its own last line is still arriving. A reference definition counts once its line is complete, so a block that may hold
+      // one is rebuilt when that line completes, even when the next line, still arriving, may belong to it too.
+      const pe =
+        partial &&
+        !final &&
+        u.e === L.length &&
+        (u.k === 'q' || u.k === 'li' || u.k === 'd' || u.k === 'n' || (u.k === 'p' && L[u.a].trimStart()[0] === '['));
       // A finished formula has no `*`, so it is not rebuilt (and its hook not called again) when it stops being the last block.
       return u.k === 'f'
         ? `f${u.closed ? 1 : 0}${t}`
         : u.k === 'm'
           ? `m${u.closed ? 1 : spec ? '*' : 0}${pt ? '~' : ''}${t}`
-          : `${u.k}${u.k === 'd' && u.closed ? 1 : ''}${u.k === 'li' && u.sep ? 'l' : ''}${spec ? '*' : ''}${pt ? '~' : ''}${u.k === 'th' && u.pend ? '?' : ''}${t}`;
+          : `${u.k}${u.k === 'd' && u.closed ? 1 : ''}${u.k === 'li' && u.sep ? 'l' : ''}${spec ? '*' : ''}${pt ? '~' : ''}${pe ? '^' : ''}${u.k === 'th' && u.pend ? '?' : ''}${t}`;
     });
     let p = 0;
     while (p < tail.length && p < U.length && tail[p].key === keys[p]) p++;
@@ -878,7 +981,10 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     const pool = new Map<string, HTMLElement[]>();
     const mpool = new Map<string, HTMLElement[]>();
     const opool: HTMLElement[] = [];
-    if (p < tail.length) fnBack(tail[p].f0);
+    if (p < tail.length) {
+      fnBack(tail[p].f0);
+      refBack(tail[p].r0);
+    }
     for (const old of tail.splice(p)) {
       for (const im of old.node.querySelectorAll('img')) {
         const k = imgKey(im);
@@ -905,6 +1011,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       const u = U[i];
       const hl: Entry['hl'] = [];
       const f0 = fnLog.length;
+      const r0 = refLog.length;
       const last = !final && i === U.length - 1;
       let b: Built;
       let sub: St | undefined;
@@ -931,6 +1038,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
         sub,
         hk: u.k === 'd' ? hkey(u, L) : undefined,
         f0,
+        r0,
       });
     }
     imgPool = outerPool;
@@ -1104,6 +1212,9 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       if (held) src += held === '\r' ? '\n' : held;
       held = '';
       flush(true);
+      // A full reference whose label was never defined is text after all, as it was written.
+      for (const w of refLog)
+        if (!w.done && !w.x.sc && w.k) w.ns[0].replaceWith(w.x.img ? '![' : '[', ...Array.from(w.ns[0].childNodes), w.x.tl!);
     },
     reset() {
       if (dead) return;
@@ -1118,6 +1229,8 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       oq = [];
       mathN = mathChars = 0;
       fnBack(0);
+      refBack(0);
+      refs.clear();
       ended = false;
       lastRun = -Infinity;
     },

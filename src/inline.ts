@@ -11,7 +11,7 @@ export type Inline =
   | { k: 'c'; s: string } // inline code
   | { k: 'br' }
   | { k: 'e'; tag: 'em' | 'strong' | 'del' | (typeof HTML_TAGS)[number]; kids: Inline[] }
-  | { k: 'l'; href: string; img: boolean; kids: Inline[] } // link, or image (img: rendered as its alt text)
+  | { k: 'l'; href: string; img: boolean; kids: Inline[]; ref?: string; sc?: true; tl?: string } // link, or image (img: rendered as its alt text). `ref`: a reference link's label, normalized, whose destination is looked up when it renders (`sc`: a shortcut `[label]`, `tl`: the raw `][label]` after the text)
   | { k: 'a'; s: string; href: string; ang?: true } // autolink, the text is the URL or email (`ang`: written in angle brackets)
   | { k: 'f'; s: string } // footnote reference, `s` is its label
   | { k: 'r'; s: string; raw: string } // citation: its id ('1', 'web:1'), and on the first of a group the text it was written as
@@ -39,6 +39,10 @@ interface N {
   d?: number; // nesting depth of this node's subtree, capped at MAXDEPTH
   ch?: string; // delimiter character (* _ ~)
   raw?: string; // a citation as written (on the first of a group)
+  at?: number; // where the text inside an open bracket starts in the source
+  ref?: string; // a reference link's normalized label
+  sc?: true; // a shortcut reference
+  tl?: string; // the raw `][label]` of a full reference
   n?: number; // delimiter run length still unmatched
   o?: boolean; // delimiter can open emphasis, or the HTML tag token is an opening tag
   c?: boolean; // delimiter can close emphasis
@@ -68,6 +72,113 @@ const PARTIAL_ENT = /^&(?:#(?:[0-9]{0,7}|[xX][0-9a-fA-F]{0,6})|[a-z]{0,4})$/;
 const DIGIT = /[0-9]/;
 const MAXDEST = 8192; // most servers refuse longer request lines (Apache 8190, nginx 8 KB), so a longer link would be dead anyway
 const MAXDEPTH = 30;
+
+/** A link label as CommonMark matches it: case folded (`.toLowerCase().toUpperCase()` also maps `ß` to `SS`), runs of space as one. */
+export const normLabel = (l: string) => l.trim().replace(/\s+/g, ' ').toLowerCase().toUpperCase();
+/**
+ * A label has at most 999 characters, something besides space, and no bracket that is not escaped. A label that starts with
+ * `^` is a footnote's, as on GitHub, so it is never a link, even with footnotes off.
+ */
+const labelOk = (l: string) => {
+  if (l.length > 999 || !l.trim() || l[0] === '^') return false;
+  for (let i = 0; i < l.length; i++) {
+    if (l[i] === '\\') i++;
+    else if (l[i] === '[' || l[i] === ']') return false;
+  }
+  return true;
+};
+const decodeDest = (d: string) => d.replace(DEST_ESC, (_m, e, dd, h, nm) => e ?? entChar(dd, h, nm));
+
+/**
+ * The link reference definitions (`[label]: destination "title"`) at the start of a paragraph's text, one or more lines each.
+ * Returns each label (normalized) with its destination, where the rest of the paragraph starts, and `hold`: while streaming
+ * (`spec`), the text from `end` on may still become a definition, so it is hidden. `gl` is where the last line starts when it
+ * is not complete yet. A definition is returned only once it is certain: its destination ends a complete line (a title on the
+ * next line may still come, but whether it is valid or not, the definition stands), or its title ends a complete line. So one
+ * that is returned stays a definition whatever follows, and registering it can never be undone. Titles are dropped, as for
+ * inline links.
+ */
+export function parseDefs(t: string, spec: boolean, gl = Infinity): { defs: [string, string][]; end: number; hold: boolean } {
+  const defs: [string, string][] = [];
+  const n = t.length;
+  let j = 0;
+  const out = (hold: boolean) => ({ defs, end: j, hold: hold && spec });
+  const ws = (k: number) => {
+    let nl = 0;
+    while (k < n && (t[k] === ' ' || t[k] === '\t' || (t[k] === '\n' && !nl++))) k++;
+    return k;
+  };
+  const eol = (k: number) => {
+    while (k < n && (t[k] === ' ' || t[k] === '\t')) k++;
+    return k >= n || t[k] === '\n' ? k : -1;
+  };
+  while (t[j] === '[' && defs.length < 1000) {
+    let k = j + 1;
+    while (k < n && t[k] !== ']' && t[k] !== '[' && k - j <= 1000) k += t[k] === '\\' ? 2 : 1;
+    if (k >= n - 1 && t[k] === ']') return out(true); // `[label]` with the colon still to come
+    if (t[k] !== ']' || t[k + 1] !== ':' || !labelOk(t.slice(j + 1, k))) return out(false);
+    const lab = normLabel(t.slice(j + 1, k));
+    k = ws(k + 2);
+    if (k >= n) return out(true);
+    let dest: string;
+    if (t[k] === '<') {
+      let e = k + 1;
+      while (e < n && t[e] !== '>' && t[e] !== '\n' && t[e] !== '<') e += t[e] === '\\' ? 2 : 1;
+      if (e >= n) return out(true);
+      if (t[e] !== '>') return out(false);
+      dest = t.slice(k + 1, e);
+      k = e + 1;
+    } else {
+      let e = k;
+      let depth = 0;
+      while (e < n) {
+        const c = t.charCodeAt(e);
+        if (c <= 32 || c === 127) break;
+        if (c === 92 && e + 1 < n) e++;
+        else if (c === 40) depth++;
+        else if (c === 41 && !depth--) break;
+        e++;
+      }
+      if (e === k || depth > 0) return out(e >= n);
+      dest = t.slice(k, e);
+      k = e;
+    }
+    const de = eol(k); // where the destination's line ends, if nothing follows the destination on it
+    const sure = de >= 0 && de < gl;
+    if (sure) defs.push([lab, decodeDest(dest)]);
+    let end = -1;
+    const p = ws(k);
+    if (p > k && p < n && (t[p] === '"' || t[p] === "'" || t[p] === '(')) {
+      const close = t[p] === '(' ? ')' : t[p];
+      let e = p + 1;
+      while (e < n && t[e] !== close && !(close === ')' && t[e] === '(')) e += t[e] === '\\' ? 2 : 1;
+      if (e >= n && spec) {
+        if (sure) j = Math.min(de + 1, n);
+        return out(true);
+      }
+      if (t[e] === close) end = eol(e + 1);
+    }
+    if (end >= gl) {
+      // the line with the title may still grow
+      if (sure) j = Math.min(de + 1, n);
+      return out(true);
+    }
+    if (end < 0) end = de; // no title, or not a valid one: the destination must end its line
+    if (end < 0) return out(false);
+    if (end >= gl) return out(true); // its line may still grow
+    if (!sure) defs.push([lab, decodeDest(dest)]);
+    j = Math.min(end + 1, n);
+  }
+  return out(false);
+}
+
+/** The label of a full or collapsed reference, from the `[` after a link's text: its end, its raw text, or 'p' while it is still arriving. */
+function refLabel(s: string, j: number, spec: boolean): { end: number; lab: string } | 'p' | null {
+  let k = j + 1;
+  while (k < s.length && s[k] !== ']' && s[k] !== '[' && k - j <= 1000) k += s[k] === '\\' ? 2 : 1;
+  if (k >= s.length) return spec ? 'p' : null;
+  return s[k] === ']' ? { end: k + 1, lab: s.slice(j + 1, k) } : null;
+}
 
 /** The character a reference stands for. A code point that does not exist (zero, a surrogate, past U+10FFFF) is U+FFFD. */
 const entChar = (dec?: string, hex?: string, name?: string): string => {
@@ -390,6 +501,7 @@ export function parseInline(s: string, spec: boolean, tags: ReadonlySet<string> 
   // A footnote reference `[^label]` (no space or bracket in the label) ends at its `]`, unless a `(` follows, which makes it a link.
   // While streaming, a `[^` followed only by label characters is held back (n), because it may still become one. 0: not one.
   let fj = 0;
+  let rl: ReturnType<typeof refLabel> = null;
   // A citation (`[1]`, `[1, 2]`, `[web:1]`) ends at its `]`, unless a `(` follows (a link) or a `:` (a line that lists a source).
   // While streaming, a `[` followed only by the start of one is held back (n). 0: not one.
   const citeEnd = (i: number) => {
@@ -556,7 +668,7 @@ export function parseInline(s: string, spec: boolean, tags: ReadonlySet<string> 
     } else if (c === '[' || (c === '!' && s[i + 1] === '[')) {
       text(i);
       brk.push(out.length);
-      out.push({ k: '[', img: c === '!' });
+      out.push({ k: '[', img: c === '!', at: i + (c === '!' ? 2 : 1) });
       i += c === '!' ? 2 : 1;
       ts = i;
     } else if (c === ']') {
@@ -590,6 +702,34 @@ export function parseInline(s: string, spec: boolean, tags: ReadonlySet<string> 
         }
         i = r.end;
         ts = i;
+      } else if (!r && s[i + 1] === '[' && (rl = refLabel(s, i + 1, spec))) {
+        // A full reference `[text][label]` or a collapsed one `[text][]`: a link whose destination is looked up when it renders. It is
+        // one whether or not the label is defined, because the definition usually comes later, and the text stays as it is if
+        // the label never is. While the label is still arriving it is held back, so no bracket shows.
+        const lab = rl === 'p' ? '' : rl.lab.trim() ? rl.lab : s.slice(open.at!, i);
+        if (rl !== 'p' && !labelOk(lab)) {
+          open.k = 't';
+          open.s = open.img ? '![' : '[';
+          i++;
+          continue;
+        }
+        text(i);
+        const kids = resolve(out.splice(bi + 1), false);
+        out.length = bi;
+        let md = 0;
+        for (const z of kids) md = Math.max(md, z.d ?? 0);
+        const tl = rl === 'p' ? '' : s.slice(i, rl.end);
+        if (md >= MAXDEPTH) out.push({ k: 't', s: open.img ? '![' : '[' }, ...kids, { k: 't', s: tl });
+        else {
+          out.push({ k: 'l', href: '', img: open.img, kids, d: md + 1, ref: rl === 'p' ? '' : normLabel(lab), tl });
+          if (!open.img)
+            for (const bj of brk)
+              if (!out[bj].img) {
+                out[bj].k = 't';
+                out[bj].s = '[';
+              }
+        }
+        i = ts = rl === 'p' ? n : rl.end;
       } else if (spec && (r === 'p' || i + 1 === n)) {
         text(i);
         const kids = resolve(out.splice(bi + 1), spec);
@@ -598,6 +738,22 @@ export function parseInline(s: string, spec: boolean, tags: ReadonlySet<string> 
         i = n;
         ts = n;
       } else {
+        // A shortcut reference `[label]`: a link if the label is defined, and the text as written if not. Text whose emphasis or
+        // tags reach outside the brackets stays text, so a definition never changes how the rest of the line pairs.
+        const lab = s.slice(open.at!, i);
+        let kids: N[] | null = labelOk(lab) ? out.slice(bi + 1) : null;
+        if (kids?.some((z) => z.k === 'd' || z.k === 'g' || z.k === '[')) kids = null;
+        if (kids) {
+          text(i);
+          kids = resolve(out.splice(bi + 1), false);
+          out.length = bi;
+          let md = 0;
+          for (const z of kids) md = Math.max(md, z.d ?? 0);
+          if (md >= MAXDEPTH) out.push({ k: 't', s: open.img ? '![' : '[' }, ...kids, { k: 't', s: ']' });
+          else out.push({ k: 'l', href: '', img: open.img, kids, d: md + 1, ref: normLabel(lab), sc: true });
+          ts = ++i;
+          continue;
+        }
         open.k = 't';
         open.s = open.img ? '![' : '[';
         i++;

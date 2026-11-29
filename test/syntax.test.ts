@@ -154,11 +154,10 @@ describe('conformance, own cases for the supported subset', () => {
     expect(root.querySelectorAll('table').length).toBe(2);
     expect(root.querySelector('h1')).not.toBeNull();
   });
-  it('unsupported things degrade to text', () => {
+  it('a reference definition shows nothing, and the reference to it is a link', () => {
     const root = render('[ref]: http://x.com\n\n[ref]');
-    expect(root.children.length).toBe(2);
-    expect(root.children[0].textContent).toBe('[ref]: http://x.com');
-    expect(root.children[1].innerHTML).toBe('[ref]');
+    expect(root.children.length).toBe(1);
+    expect(root.children[0].innerHTML).toBe('<a class="limmat-link" href="http://x.com" target="_blank" rel="noopener noreferrer">ref</a>');
   });
 });
 

@@ -18,8 +18,6 @@ const OUT_OF_SCOPE: Record<string, string> = {
   'Entity and numeric character references': 'entities are shown literally',
   'HTML blocks': 'raw HTML is shown as text',
   'Raw HTML': 'raw HTML is shown as text',
-  'Link reference definitions': 'reference links are not supported',
-  Inlines: 'precedence example uses reference-style input',
 };
 const BLOCKS = 'p|ul|ol|li|blockquote|h[1-6]|pre|hr|div';
 

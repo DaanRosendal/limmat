@@ -21,6 +21,9 @@ export class Tx {
   remove() {
     unlink(this);
   }
+  replaceWith(...ns: (Kid | string)[]) {
+    swap(this, ns);
+  }
 }
 
 type Kid = El | Tx;
@@ -28,6 +31,20 @@ const unlink = (n: Kid) => {
   const p = n.parentElement;
   if (p) p.kids.splice(p.kids.indexOf(n), 1);
   n.parentElement = null;
+};
+const swap = (n: Kid, ns: (Kid | string)[]) => {
+  const p = n.parentElement;
+  if (!p) return;
+  const ks = ns.map((x) => (typeof x === 'string' ? new Tx(x) : x));
+  const at = p.kids.indexOf(n);
+  const after = p.kids[at + 1] ?? null; // the node to insert before, found before any of the new nodes leave their old place
+  unlink(n);
+  for (const k of ks) unlink(k);
+  let i = after ? p.kids.indexOf(after) : p.kids.length;
+  for (const k of ks) {
+    k.parentElement = p;
+    p.kids.splice(i++, 0, k);
+  }
 };
 
 export class El {
@@ -43,6 +60,9 @@ export class El {
   }
   get firstChild() {
     return this.kids[0] ?? null;
+  }
+  get childNodes(): Kid[] {
+    return this.kids;
   }
   get lastElementChild(): El | null {
     for (let i = this.kids.length - 1; i >= 0; i--) {
@@ -109,6 +129,9 @@ export class El {
   }
   remove() {
     unlink(this);
+  }
+  replaceWith(...ns: (Kid | string)[]) {
+    swap(this, ns);
   }
   contains(n: Kid) {
     for (let p: El | null = n as El; p; p = p.parentElement) if (p === this) return true;
