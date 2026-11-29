@@ -78,6 +78,7 @@ something you cannot judge from the numbers. Read it at most once, downscaled (`
 
 ## Limits
 
+- A relative image (`docs/flow.png`) loads from the page, so put a real file at that path under `--out`, or the check reports a 404.
 - Only `index` and `katex` are bundled. The code-highlight adapter, the framework wrappers, and `limmat/server` are not
   in the preview.
 - The before pane renders with `classPrefix: 'lmbefore'` and a copy of its own `style.css` renamed to match, so each side

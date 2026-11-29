@@ -90,7 +90,12 @@
     for (const [t, box] of [[text.slice(0, dim), done], [text.slice(dim), rest]]) for (const p of t.split(/(\t|\n)/)) if (p) box.append(el('span', p === '\t' ? 'tab' : p === '\n' ? 'nl' : '', p));
     pre.append(done, rest);
   };
-  const html = (box, before) => (before && C.beforePrefix ? box.innerHTML.split(C.beforePrefix).join('limmat') : box.innerHTML);
+  // The before pane's class prefix maps back to limmat, and an image's load state (a class added when it loads, later
+  // than the render) is left out, so only what the renderer wrote is compared.
+  const html = (box, before) =>
+    (before && C.beforePrefix ? box.innerHTML.split(C.beforePrefix).join('limmat') : box.innerHTML)
+      .replace(/ limmat-image-(?:loaded|failed)/g, '')
+      .replace(/ class="limmat-image-(?:loaded|failed)"/g, '');
   const render = (R, box, opts, text, end) => { box.replaceChildren(); const r = R.createRenderer(box, opts); r.write(text); if (end) r.end(); return r; };
 
   // A token diff of the two outputs, so a change you cannot see (an href, a class) still shows.
