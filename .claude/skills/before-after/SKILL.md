@@ -66,7 +66,7 @@ build takes about a second.
    `--check` loads the page in headless Chromium, streams every case at full speed, and prints one line:
    `check {"errors":[],"cases":[{"title":...,"changed":true,"visible":false,"frames":[...],"streamMatches":true}],...}`.
    Fix any error. A case with `changed: false` shows nothing (fix the case, unless it is meant as a boundary), one with
-   `visible: false` needs a note pointing at the HTML diff, and `streamMatches: false` means streaming gave other output
+   `visible: false` (only attributes changed) needs a note pointing at the HTML diff, and `streamMatches: false` means streaming gave other output
    than one write, which is a bug to look at. The second command keeps serving in the background (port 4319, or the
    next free one) and prints the URL.
 4. **Report** the URL and, per case, a few words on what to look at. Stop the server (TaskStop) when the user is done.

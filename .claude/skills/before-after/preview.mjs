@@ -115,7 +115,7 @@ const port = await listen(Number(a.port), 20);
 const url = 'http://127.0.0.1:' + port + '/';
 
 // --check renders the page in headless Chromium, streams every case at full speed, and prints one JSON line, so nobody has
-// to look at a screenshot. Per case: changed (the HTML differs), visible (the text differs too), streamMatches (streaming
+// to look at a screenshot. Per case: changed (the HTML differs), visible (more than attributes differ), streamMatches (streaming
 // it gave the same HTML as one write), and frames (which mid-stream prefixes differ).
 if (a.check) {
   const { chromium } = req('playwright');

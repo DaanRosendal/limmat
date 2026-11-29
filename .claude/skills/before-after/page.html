@@ -135,9 +135,11 @@
     render(B, pb, oB, c.md, true);
     render(A, pa, oA, c.md, true);
     const hb = html(pb, true), ha = html(pa, false);
-    const tb = pb.innerText, ta = pa.innerText;
+    // Tags and text without their attributes: when only these match, the change is in an attribute (an href, a class).
+    const bare = (h) => h.replace(/<([a-zA-Z][\w-]*)[^>]*>/g, '<$1>');
+    const tb = bare(hb), ta = bare(ha);
     const changed = hb !== ha;
-    badge.textContent = !changed ? 'no change' : tb === ta ? 'changed (not visible: see HTML)' : 'changed';
+    badge.textContent = !changed ? 'no change' : tb === ta ? 'only attributes changed: see HTML' : 'changed';
     badge.classList.add(changed ? 'changed' : 'same');
     const frames = [];
     if (c.frames.length) {
