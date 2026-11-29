@@ -5,7 +5,7 @@
     "scope": "in"
   },
   "Backslash escapes": {
-    "pass": 11,
+    "pass": 12,
     "total": 13,
     "scope": "in"
   },
@@ -50,7 +50,7 @@
     "scope": "out"
   },
   "Link reference definitions": {
-    "pass": 20,
+    "pass": 21,
     "total": 27,
     "scope": "in"
   },
@@ -95,7 +95,7 @@
     "scope": "in"
   },
   "Links": {
-    "pass": 62,
+    "pass": 64,
     "total": 90,
     "scope": "in"
   },
@@ -105,7 +105,7 @@
     "scope": "in"
   },
   "Autolinks": {
-    "pass": 11,
+    "pass": 12,
     "total": 19,
     "scope": "in"
   },

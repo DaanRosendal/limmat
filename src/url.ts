@@ -1,5 +1,20 @@
 // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
-const BAD = /[\\\u0000-\u0020\u007f-\u00a0\u00ad\u061c\u180e\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]/;
+const BAD = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u2000-\u200f\u2028-\u202f\u205f-\u206f\u3000\ufeff]/;
+// A space, a no-break space, or a backslash may sit in the path, query, or fragment, where encodeUrl() writes it
+// percent-encoded, as CommonMark does. Before that it is refused: browsers read a backslash as a slash in an http(s) URL,
+// so `/\evil.com` and `https://a.com\evil.com` would reach another host (a deliberate difference: CommonMark encodes them).
+const LOOSE = /[ \xa0\\]/;
+
+/**
+ * The part of a URL where LOOSE characters are refused: the first two characters of a site path, an http(s) URL up to the
+ * end of its host, and any other URL up to its query or fragment.
+ */
+function head(raw: string, m: RegExpExecArray | null): string {
+  if (!m) return raw.slice(0, 2);
+  const h = /^https?:\/\//i.test(raw) ? m[0].length + 2 : 0;
+  const k = raw.slice(h).search(h ? /[/?#]/ : /[?#]/);
+  return k < 0 ? raw : raw.slice(0, h + k);
+}
 const SCHEME = /^([a-z][a-z0-9+.-]*):/i;
 
 // What a URL may hold as it is: the characters encodeURI keeps, and a % that starts a %XX escape.
@@ -26,11 +41,13 @@ export function encodeUrl(u: string): string {
 
 /**
  * The URL if it is an allowed absolute URL or an allowed site path, otherwise null (the caller renders plain text).
- * Also refused: backslash, no-break and soft-hyphen spaces, bidi controls, and other invisible or look-alike separators.
+ * Also refused: control characters, soft hyphens, bidi controls, and other invisible or look-alike separators, and a space,
+ * no-break space, or backslash before the path (see LOOSE).
  */
 export function safeUrl(raw: string, allowed: string[], internal: (path: string) => boolean): string | null {
   if (!raw || BAD.test(raw)) return null;
   const m = SCHEME.exec(raw);
+  if (LOOSE.test(head(raw, m))) return null;
   if (m) {
     const proto = m[1].toLowerCase() + ':';
     if (!allowed.includes(proto) || raw.length === m[0].length || /^(?:javascript|data|vbscript):$/.test(proto)) return null;

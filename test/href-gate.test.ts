@@ -17,7 +17,7 @@ vi.mock('../src/url', async () => {
 });
 
 const ALL_KINDS =
-  '[a](https://e.com/a) [b](/p/) [m](mailto:a@b.c) <https://e.com/auto> <a@b.c> https://e.com/bare www.e.com/w a@b.c ![i](https://e.com/i.png) ![j](/i.png) [c](<https://e.com/c d>) [x](javascript:alert(1)) [y](#a) [z](rel/p)';
+  '[a](https://e.com/a) [b](/p/) [m](mailto:a@b.c) <https://e.com/auto> <a@b.c> https://e.com/bare www.e.com/w a@b.c ![i](https://e.com/i.png) ![j](/i.png) [c](<https://e c.com/d>) [x](javascript:alert(1)) [y](#a) [z](rel/p)';
 
 describe('every href and src comes from safeUrl()', () => {
   const docs = [...XSS.map(([, md]) => md), ...CORPUS, REPLY, ALL_KINDS];

@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - A shortcut reference with emphasis inside, such as `[*the* guide]`, becomes a link once it is defined, as in CommonMark.
 - An escaped `\>` no longer closes a `<...>` link destination, and a reference to a label that is never defined, like `[a][b\!]`, shows its escapes resolved.
 - A paragraph of only link reference definitions is no longer turned into a heading by a `===` or `---` line below it, as in CommonMark.
+- A link or image whose path holds a space or a backslash, like `[report](<https://example.com/Q3 report.pdf>)`, is now a link with the URL percent-encoded instead of plain text.
 
 ## [0.6.0] - 2026-11-29
 

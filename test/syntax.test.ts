@@ -1260,4 +1260,35 @@ describe('CommonMark conformance fixes (#37)', () => {
       expect(html(render(md))).toBe(want);
     });
   });
+  describe('a space, a no-break space, or a backslash in a URL path is percent-encoded (#36)', () => {
+    const ext = (href: string, text: string) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+    it.each([
+      ['a space in a pointy destination', '[a](</my uri>)', '<p><a href="/my%20uri">a</a></p>'],
+      ['a space in an absolute URL', '[a](<https://x.com/Q3 report.pdf>)', `<p>${ext('https://x.com/Q3%20report.pdf', 'a')}</p>`],
+      ['a no-break space', '[a](/url\u00a0x)', '<p><a href="/url%C2%A0x">a</a></p>'],
+      ['a backslash in a site path', '[a](/a\\b)', '<p><a href="/a%5Cb">a</a></p>'],
+      ['a backslash in a query', '[a](https://x.com/?q=a\\b)', `<p>${ext('https://x.com/?q=a%5Cb', 'a')}</p>`],
+      [
+        'a backslash in an autolink',
+        '<https://example.com?find=\\*>',
+        `<p>${ext('https://example.com?find=%5C*', 'https://example.com?find=\\*')}</p>`,
+      ],
+      ['a reference definition', '[foo]: /url\\bar\\*baz\n\n[foo]', '<p><a href="/url%5Cbar*baz">foo</a></p>'],
+      [
+        'deliberate: a backslash right after the first slash of a site path is refused, because browsers read /\\host as //host',
+        '[a](/\\evil.com)',
+        '<p>a</p>',
+      ],
+      ['deliberate: a backslash in the host is refused', '[a](https://a.com\\\\evil.com/x)', '<p>a</p>'],
+      ['deliberate: a space in the host is refused', '[a](<https://a b.com/>)', '<p>a</p>'],
+      ['deliberate: a space before the query of a mailto link is refused', '[a](<mailto:a b@x.com>)', '<p>a</p>'],
+      ['deliberate: a tab is still refused', '[a](</a\tb>)', '<p>a</p>'],
+    ])('%s', (_, md, want) => {
+      expect(html(render(md))).toBe(want);
+    });
+
+    it('an image src is encoded too', () => {
+      expect(render('![a](<https://e.com/a b.png>)').querySelector('img')?.getAttribute('src')).toBe('https://e.com/a%20b.png');
+    });
+  });
 });

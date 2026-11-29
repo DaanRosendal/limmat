@@ -11,15 +11,12 @@ describe('safeUrl', () => {
   });
   it('rejects every character class in BAD', () => {
     for (const ch of [
-      '\\',
       '\u0000',
       '\t',
       '\n',
-      ' ',
       '\u007f',
       '\u0085',
       '\u009f',
-      '\u00a0',
       '\u00ad',
       '\u200b',
       '\u200f',
@@ -33,6 +30,31 @@ describe('safeUrl', () => {
     ])
       expect(safeUrl(`https://a.com/${ch}x`, ['https:'], ok), JSON.stringify(ch)).toBeNull();
     expect(safeUrl('/a%20b', ['https:'], ok)).toBe('/a%20b');
+  });
+  it('a space, a no-break space, or a backslash passes in the path, query, or fragment, and is refused before it (#36)', () => {
+    const all = ['https:', 'http:', 'mailto:'];
+    for (const u of [
+      'https://a.com/a b',
+      'https://a.com/a\\b',
+      'https://a.com?q=a b',
+      'https://a.com#a\xa0b',
+      '/a b',
+      '/a\\b',
+      'mailto:a@b.c?subject=a b',
+    ])
+      expect(safeUrl(u, all, ok), JSON.stringify(u)).toBe(u);
+    for (const u of [
+      '/\\evil.com',
+      '/ x',
+      'https://a.com\\evil.com',
+      'https://a.com\\',
+      'https://a b.com/',
+      'https://u ser@a.com/',
+      'https:\\\\evil.com',
+      'mailto:a b@c.d',
+      '\\\\evil.com',
+    ])
+      expect(safeUrl(u, all, ok), JSON.stringify(u)).toBeNull();
   });
   it('scheme matching is case-insensitive and mailto needs a payload', () => {
     expect(safeUrl('MAILTO:a@b.c', ['mailto:'], ok)).toBe('MAILTO:a@b.c');

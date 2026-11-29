@@ -155,6 +155,9 @@ export const XSS: [string, string][] = [
   ['image reference to js:', '![x][d]\n\n[d]: javascript:alert(1)'],
   ['reference to data: html', '[x][e]\n\n[e]: data:text/html,<script>alert(1)</script>'],
   ['percent-encoded javascript scheme', '[x](%6A%61vascript:alert(1)) <%6A%61vascript:alert(1)>'],
+  ['backslash in host', '[x](https://a.com\\evil.com/) ![x](https://a.com\\evil.com/a.png)'],
+  ['space or no-break space before the path', '[x](</ /evil.com>) [y](<https://a b.com/>) [z](</\u00a0/evil.com>)'],
+  ['backslash scheme separator', '[x](https:\\\\evil.com) <https:\\\\evil.com>'],
 ];
 
 /** Realistic replies, one per feature area, for the chunk-split fuzz. */
@@ -205,4 +208,6 @@ export const CORPUS: string[] = [
   'An [escaped](<foo\\>) close, a [closed](</u\\>x>) one, [bar][foo\\!] with no definition, and [a](<b\\\nc>) over a line.\n\n[def]: <d\\>e>\n\n[def]\n',
   // Definitions above a setext underline (#34): no heading, and a heading once text comes before it.
   '[foo]: /url\n===\n[foo] after an equals line.\n\n[bar]: /b\n---\n[bar] after a rule.\n\n[baz]: /z\nA real heading\n==============\n\n> [q]: /q\n> ===\n> [q]\n\n- [i]: /i\n  ---\n  [i]\n',
+  // Spaces and backslashes in URL paths (#36): percent-encoded in the path, refused before it.
+  'The [Q3 report](<https://example.com/files/Q3 report.pdf>) and [a share](/share\\docs\\a.txt) are links, and so is <https://example.com?find=\\*>.\n\nThese stay text: [a](/\\evil.com), [b](<https://a b.com/>), and [c](https://a.com\\evil.com/x).\n\n[ref]: </a b/c d>\n\nA [ref] with spaces.\n',
 ];
