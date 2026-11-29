@@ -134,7 +134,7 @@ export class MessageComponent implements OnDestroy {
 | No raw markers while streaming | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | Runtime dependencies | 0 | 0 | 108 | 45 | 34 | 2 | 60 | 0 |
 | CommonMark examples passed | 86% | 30% | 82% | 67% | 92% | 60% | 90% | 99% |
-| Size (gzip) | 18.9 kB | 3.3 kB | 169.3 kB | 372.5 kB | 76.6 kB | 7.4 kB | 36.9 kB | 16.8 kB |
+| Size (gzip) | 19.0 kB | 3.3 kB | 169.3 kB | 372.5 kB | 76.6 kB | 7.4 kB | 36.9 kB | 16.8 kB |
 | Last release | Nov&nbsp;2026 | **May&nbsp;2025** | Nov&nbsp;2026 | Nov&nbsp;2026 | Nov&nbsp;2026 | Nov&nbsp;2026 | **Mar&nbsp;2025** | Nov&nbsp;2026 |
 
 Checked on 2026-11-29 against the latest releases, each in its default quick-start setup ([probes and raw results](https://github.com/DaanRosendal/limmat/blob/master/benchmarks/compare/README.md)). Open an issue or pull request if something is wrong or out of date.
@@ -149,9 +149,9 @@ Checked on 2026-11-29 against the latest releases, each in its default quick-sta
 - Remote loads: Every library loads a remote markdown image without a click. Raw HTML images also load in Streamdown, markstream-vue, svelte-markdown, and marked. limmat can turn this off with `images: false`.
 - Rules: safe means no script ran and no unsafe link scheme (such as `javascript:`) was kept. The raw-markers row shows a check for none, a warning for 1 to 3 leaked constructs, and a cross for more. CommonMark scores compare tag structure and text on all 652 examples of spec 0.31.2, so they are approximate. Dependencies are all packages installed below the library, not counting React. Bold marks a release more than a year old.
 
-Versions: limmat 0.7.0, streaming-markdown 0.2.15, Streamdown 2.8.1, markstream-vue 2.0.33, svelte-markdown 2.3.0, TanStack Markdown 1.2.1, react-markdown 10.1.0, marked 18.3.0. Node 26.13.0, Playwright 1.65.1, Chromium 159.0.8154.6.
+Versions: limmat 0.8.0, streaming-markdown 0.2.15, Streamdown 2.8.1, markstream-vue 2.0.33, svelte-markdown 2.3.0, TanStack Markdown 1.2.1, react-markdown 10.1.0, marked 18.3.0. Node 26.13.0, Playwright 1.65.1, Chromium 159.0.8154.6.
 
-- limmat 0.7.0 (master): `createRenderer(container)` with no options, `write(chunk)` for every chunk and `end()` at the end (50 ms throttle). Size: `src/index.ts`, esbuild minify, same target as `scripts/size.mjs`. ([docs](https://github.com/DaanRosendal/limmat#readme))
+- limmat 0.8.0 (master): `createRenderer(container)` with no options, `write(chunk)` for every chunk and `end()` at the end (50 ms throttle). Size: `src/index.ts`, esbuild minify, same target as `scripts/size.mjs`. ([docs](https://github.com/DaanRosendal/limmat#readme))
 - streaming-markdown 0.2.15: `parser(default_renderer(container))`, `parser_write` for every chunk and `parser_end` at the end, no options. Size: quick-start import only, esbuild minify. ([docs](https://github.com/thetarnav/streaming-markdown#readme))
 - Streamdown 2.8.1: `<Streamdown isAnimating={true}>` while text arrives and `isAnimating={false}` once the stream has ended, as its README shows, no plugins. Size: react and react-dom excluded, initial chunks only, lazy-loaded shiki and mermaid not counted. ([docs](https://github.com/vercel/streamdown#readme))
 - markstream-vue 2.0.33: `<MarkdownRender mode="chat" :content="text so far" :final="done" :fade="false">`, with `final` set once the stream has ended, as its README shows for AI chat. Size: vue excluded, optional peers (katex, mermaid, and others) not counted. ([docs](https://github.com/Simon-He95/markstream-vue#readme))

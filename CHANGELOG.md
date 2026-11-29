@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-29
+
 ### Added
 
 - Link and image titles, like `[docs](/d "The docs")`, now become a `title` attribute, which browsers show on hover.
@@ -146,7 +148,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - `createRenderer` empties its container, so a remount (React StrictMode) does not duplicate a finished message.
 - Tables are wrapped in a labelled `role="group"`.
 
-[Unreleased]: https://github.com/DaanRosendal/limmat/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/DaanRosendal/limmat/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/DaanRosendal/limmat/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/DaanRosendal/limmat/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/DaanRosendal/limmat/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/DaanRosendal/limmat/compare/v0.4.0...v0.5.0
