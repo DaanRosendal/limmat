@@ -148,8 +148,10 @@ describe('citations while streaming', () => {
       '[1, '.repeat(30000),
       '[1'.repeat(30000),
       '[web:'.repeat(20000),
-      'a[1]'.repeat(30000),
-      '[1]['.repeat(30000),
+      // These two build one button per citation, and creating 10000 elements already takes a while in jsdom on a slow runner.
+      // A quadratic scan would still take minutes at this size.
+      'a[1]'.repeat(10000),
+      '[1]['.repeat(10000),
       '[1,'.repeat(30000) + ']',
     ]) {
       const t = performance.now();
