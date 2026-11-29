@@ -177,7 +177,7 @@ limmat follows [CommonMark](https://spec.commonmark.org/0.31.2/) and GFM for the
 | Footnotes (`[^1]`) | ✅&nbsp;Supported | Opt-in through `footnotes`. Notes stay where they are written instead of moving to the end. |
 | Citations (`[1]`) | ✅&nbsp;Supported | Opt-in through `citations`. limmat knows no URLs: `onCitationClick` reports which one was clicked. |
 | Lists | ⚠️&nbsp;Partial | Nesting works. A blank line makes an item loose, and earlier items stay tight. |
-| Links, reference links, and bare URLs | ⚠️&nbsp;Partial | Only http, https, and mailto. Titles are dropped. Unsafe URLs show as text. |
+| Links, reference links, and bare URLs | ⚠️&nbsp;Partial | http, https, mailto, tel, irc, and xmpp, and site paths. Titles are dropped. Unsafe URLs show as text. |
 | Images | ⚠️&nbsp;Partial | On by default and loaded without a click, so limit them with `images`. No titles. |
 | Raw HTML | ⚠️&nbsp;Partial | Shown as text, except a few tags like `<kbd>` and `<sub>`. |
 | Emoji codes | ❌&nbsp;Not&nbsp;yet | Shown as text. |
