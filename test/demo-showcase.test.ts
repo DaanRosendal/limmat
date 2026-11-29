@@ -58,7 +58,7 @@ describe('the Showcase stream', () => {
       ['an alert', 'blockquote.limmat-alert-tip', 1],
       ['inline and display math', '.limmat-math:not(.limmat-math-display), .limmat-math-display', 2],
       ['a table with alignment', 'table th[style], table td[style]', 6],
-      ['fenced code with a language label', '.limmat-code', 1],
+      ['fenced code with a language label', '.limmat-code-block', 1],
       ['task list checkboxes', 'input[type="checkbox"]', 3],
       ['safe tags', 'kbd, sub, sup', 3],
     ];

@@ -36,7 +36,7 @@ describe('lifecycle', () => {
     expect(root.childNodes.length).toBe(0);
     r.write('```\nb\n```');
     r.end();
-    expect(root.querySelector('.x-code')).not.toBeNull();
+    expect(root.querySelector('.x-code-block')).not.toBeNull();
   });
   it('destroy makes everything a no-op and removes the click listener', () => {
     const onLinkClick = vi.fn();
@@ -340,12 +340,12 @@ describe('code blocks', () => {
   });
   it('the language label drops bidi and invisible characters, and so does the button name', () => {
     const root = render('```ab\u202ecd\u200bef\u2066\nx\n```');
-    expect(root.querySelector('.limmat-lang')!.textContent).toBe('abcdef');
+    expect(root.querySelector('.limmat-code-lang')!.textContent).toBe('abcdef');
     expect(root.querySelector('button')!.getAttribute('aria-label')).toBe('Copy abcdef');
     const hl = vi.fn();
     render('```ab\u202ecd\nx\n```', 'whole', { highlight: hl });
     expect(hl.mock.calls[0][2]).toBe('ab\u202ecd');
-    expect(render('```\u202e\nx\n```').querySelector('.limmat-lang')).toBeNull();
+    expect(render('```\u202e\nx\n```').querySelector('.limmat-code-lang')).toBeNull();
   });
   it('falls back to execCommand without the Clipboard API, and never claims success when copying failed', async () => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
@@ -650,10 +650,11 @@ describe('options', () => {
     r.end();
     const classes = Array.from(root.querySelectorAll('[class]')).flatMap((e) => Array.from(e.classList));
     expect(classes.length).toBeGreaterThan(8);
-    expect(classes.filter((c) => !c.startsWith('zz-'))).toEqual([]);
+    // `language-ts` is the one class without the prefix: it is the name highlighters look for.
+    expect(classes.filter((c) => !c.startsWith('zz-'))).toEqual(['language-ts']);
   });
   it('all labels are applied', () => {
-    const labels = { copy: 'C', copied: 'CD', table: 'T', done: 'D', todo: 'TD' };
+    const labels = { copy: 'C', copied: 'CD', table: 'T', taskChecked: 'D', taskUnchecked: 'TD' };
     const { root, r } = mk({ labels });
     r.write('- [x] a\n- [ ] b\n\n```\nx\n```\n\n| a |\n|---|\n| b |');
     r.end();
@@ -675,7 +676,7 @@ describe('options', () => {
       expect(
         classes.filter((c) => !c.startsWith('limmat-')),
         JSON.stringify(prefix),
-      ).toEqual([]);
+      ).toEqual(['language-js']);
       root.querySelector('button')!.click();
       await vi.advanceTimersByTimeAsync(0);
       expect(writeText, JSON.stringify(prefix)).toHaveBeenCalledWith('x()');
@@ -687,7 +688,7 @@ describe('options', () => {
     expect(root.querySelector('a')!.className).toBe('my_app-1-link');
   });
   it('an empty or blank label keeps the default, so a button never has no name', () => {
-    const { root, r } = mk({ labels: { copy: '', copied: ' ', table: '', done: '', todo: '  ' } });
+    const { root, r } = mk({ labels: { copy: '', copied: ' ', table: '', taskChecked: '', taskUnchecked: '  ' } });
     r.write('- [x] a\n- [ ] b\n\n```js\nx\n```\n\n| a |\n|---|\n| b |');
     r.end();
     const btn = root.querySelector('button')!;
@@ -747,10 +748,10 @@ describe('options', () => {
     expect(f('a@b.com', [])).toBe(0);
     expect(f('https://a.com', [])).toBe(0);
   });
-  it('isInternalPath receives the raw path including query', () => {
+  it('isPathAllowed receives the raw path including query', () => {
     const seen: string[] = [];
     render('[x](/a/b?x=1#h)', 'whole', {
-      isInternalPath: (p) => {
+      isPathAllowed: (p) => {
         seen.push(p);
         return true;
       },
@@ -763,11 +764,11 @@ describe('options', () => {
     r.end();
     expect(click(root.querySelector('a')!).defaultPrevented).toBe(false);
   });
-  it('a throwing isInternalPath renders plain text and does not poison the renderer', () => {
+  it('a throwing isPathAllowed renders plain text and does not poison the renderer', () => {
     const root = document.createElement('div');
     const r = createRenderer(root, {
       throttleMs: 0,
-      isInternalPath: () => {
+      isPathAllowed: () => {
         throw new Error('boom');
       },
     });

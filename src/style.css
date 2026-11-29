@@ -3,21 +3,21 @@
    --limmat-code-bg, --limmat-radius, --limmat-font-mono, --limmat-muted, and --limmat-focus.
    The generated structure (classes may be added, never removed or renamed):
      p, h1-h6, hr, blockquote, ul.limmat-list, ol.limmat-list, li, li.limmat-task (task items)
-     div.limmat-code
-       div.limmat-code-head > span.limmat-lang[aria-hidden], button.limmat-copy, span.limmat-status[role=status]
-       pre[tabindex=0] > code.limmat-lang-ts
+     div.limmat-code-block
+       div.limmat-code-header > span.limmat-code-lang[aria-hidden], button.limmat-copy, span.limmat-copy-status[role=status]
+       pre[tabindex=0] > code.language-ts
      div.limmat-table-wrap[tabindex=0][role=group] > table
-     a.limmat-link, a.limmat-ref (a reference link whose definition has not arrived yet: no href, it becomes a.limmat-link when it does)
+     a.limmat-link, a.limmat-ref-pending (a reference link whose definition has not arrived yet: no href, it becomes a.limmat-link when it does)
      details.limmat-details[open] > summary.limmat-summary, then the content blocks
      kbd.limmat-kbd, b, strong, i, em, u, s, del, ins, mark, small, sub, sup (from the HTML tags, no attributes)
      img.limmat-image[loading=lazy][decoding=async][referrerpolicy=no-referrer], plus limmat-image-loaded or limmat-image-failed once it has loaded or failed
      span.limmat-image-blocked (an image that is not shown: its label, then the alt text)
      code.limmat-inline-code (inline code)
      blockquote.limmat-alert.limmat-alert-note (or tip, important, warning, caution) > p.limmat-alert-title, then the content blocks
-     sup.limmat-fnref > a (a footnote reference), section.limmat-footnotes[aria-label] > ol > li[tabindex=-1] (notes in a row),
-       each ending in a.limmat-fnback (a link back to the reference)
-     sup.limmat-cite > button[data-cite] (a citation)
-     span.limmat-math (a formula, inline), plus limmat-math-display for display math (a div when it is a block), and limmat-math-open while its closing delimiter is still arriving and nothing is drawn yet (its tex shows as text)
+     sup.limmat-footnote-ref > a (a footnote reference), section.limmat-footnotes[aria-label] > ol > li[tabindex=-1] (notes in a row),
+       each ending in a.limmat-footnote-backref (a link back to the reference)
+     sup.limmat-citation > button[data-cite] (a citation)
+     span.limmat-math (a formula, inline), plus limmat-math-display for display math (a div when it is a block), and limmat-math-streaming while its closing delimiter is still arriving and nothing is drawn yet (its tex shows as text)
 */
 :root,
 :host {
@@ -54,7 +54,7 @@
 }
 /* A reference waiting for its definition looks like the link it will become, so nothing jumps when the definition arrives. */
 .limmat-link,
-.limmat-ref {
+.limmat-ref-pending {
   overflow-wrap: anywhere;
   color: var(--limmat-link);
   text-decoration: underline;
@@ -174,14 +174,14 @@
   font-size: 0.875em;
   overflow-wrap: anywhere;
 }
-.limmat-code {
+.limmat-code-block {
   margin: 0.75em 0;
   border: 1px solid var(--limmat-border);
   border-radius: var(--limmat-radius);
   background: var(--limmat-code-bg);
   overflow: hidden;
 }
-.limmat-code-head {
+.limmat-code-header {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -190,11 +190,11 @@
   font-size: 0.8em;
   color: var(--limmat-muted);
 }
-.limmat-lang {
+.limmat-code-lang {
   margin-inline-end: auto;
   font-family: var(--limmat-font-mono);
 }
-.limmat-code-head > .limmat-copy:first-child {
+.limmat-code-header > .limmat-copy:first-child {
   margin-inline-start: auto;
 }
 .limmat-copy {
@@ -209,7 +209,7 @@
 .limmat-copy:hover {
   background: var(--limmat-code-bg);
 }
-.limmat-status {
+.limmat-copy-status {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -217,7 +217,7 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.limmat-code pre {
+.limmat-code-block pre {
   direction: ltr;
   text-align: left;
   margin: 0;
@@ -227,11 +227,11 @@
   font-size: 0.9em;
   line-height: 1.5;
 }
-.limmat-code code {
+.limmat-code-block code {
   font: inherit;
 }
 /* A @speed-highlight/core theme styles <code> as a standalone block. Keep limmat's frame and let the theme set colors only. */
-.limmat-code code[class*="shj-lang-"] {
+.limmat-code-block code[class*="shj-lang-"] {
   margin: 0;
   padding: 0;
   border: 0;
@@ -269,7 +269,7 @@
   overflow-x: auto;
   overflow-y: hidden;
 }
-.limmat-math-open {
+.limmat-math-streaming {
   color: var(--limmat-muted);
   font-family: var(--limmat-font-mono);
   font-size: 0.9em;
@@ -283,28 +283,28 @@
 .limmat-task input[type="checkbox"]:first-child {
   margin-inline-end: 0.5em;
 }
-.limmat-code pre:focus-visible,
+.limmat-code-block pre:focus-visible,
 .limmat-table-wrap:focus-visible,
 .limmat-copy:focus-visible,
 .limmat-summary:focus-visible,
 .limmat-link:focus-visible,
-.limmat-fnref a:focus-visible,
-.limmat-fnback:focus-visible,
-.limmat-cite button:focus-visible,
+.limmat-footnote-ref a:focus-visible,
+.limmat-footnote-backref:focus-visible,
+.limmat-citation button:focus-visible,
 .limmat-footnotes li:focus {
   outline: 2px solid var(--limmat-focus);
   outline-offset: 2px;
 }
-.limmat-fnref {
+.limmat-footnote-ref {
   line-height: 0; /* keeps the line height even */
 }
-.limmat-fnref a,
-.limmat-fnback {
+.limmat-footnote-ref a,
+.limmat-footnote-backref {
   color: var(--limmat-link);
   text-decoration: none;
 }
-.limmat-fnref a:hover,
-.limmat-fnback:hover {
+.limmat-footnote-ref a:hover,
+.limmat-footnote-backref:hover {
   text-decoration: underline;
 }
 .limmat-footnotes {
@@ -320,12 +320,12 @@
 .limmat-footnotes li p {
   margin: 0.25em 0;
 }
-.limmat-cite {
+.limmat-citation {
   font-size: 0.75em;
   line-height: 0;
   vertical-align: 0.15em;
 }
-.limmat-cite button {
+.limmat-citation button {
   font: inherit;
   line-height: 1.4; /* its own, so the whole pill is a click target */
   display: inline-block;
@@ -339,12 +339,12 @@
   color: var(--limmat-link);
   cursor: pointer;
 }
-.limmat-cite button:hover {
+.limmat-citation button:hover {
   border-color: var(--limmat-link);
 }
 @media (forced-colors: active) {
-  .limmat-code,
-  .limmat-code-head,
+  .limmat-code-block,
+  .limmat-code-header,
   .limmat-copy,
   .limmat-table-wrap th,
   .limmat-table-wrap td {
@@ -355,7 +355,7 @@
   }
   .limmat-kbd,
   .limmat-details,
-  .limmat-cite button {
+  .limmat-citation button {
     border-color: CanvasText;
   }
   .limmat-alert {
@@ -365,9 +365,9 @@
     color: CanvasText;
   }
   .limmat-link,
-  .limmat-ref,
-  .limmat-fnref a,
-  .limmat-fnback {
+  .limmat-ref-pending,
+  .limmat-footnote-ref a,
+  .limmat-footnote-backref {
     color: LinkText;
   }
 }

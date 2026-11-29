@@ -8,17 +8,17 @@ export interface Options {
   // biome-ignore lint/suspicious/noConfusingVoidType: a callback that returns nothing must type-check
   onLinkClick?: (href: string, event: MouseEvent) => boolean | void;
   /** Site paths ('/research/x/') and relative ones ('guide.md', './x', '#intro') become links and images only if this returns true. Default: every path is a link. A throw counts as false. It gets the raw path including any query and hash, and may be called more than once per link while the reply streams. Check the whole path, not just a prefix: '/research/../admin' starts with '/research/'. */
-  isInternalPath?: (path: string) => boolean;
+  isPathAllowed?: (path: string) => boolean;
   /** Protocols that may become links, with or without the colon and in any case. Default ['https', 'http', 'mailto', 'tel', 'irc', 'ircs', 'xmpp'], also for anything that is not an array. Everything else renders as plain text. A protocol you list is trusted, except javascript, data, and vbscript, which are always refused, so list file, blob, or intent only if your app needs them. */
   allowedProtocols?: string[];
   /** Open http and https links in a new tab with rel="noopener noreferrer". Default true. false adds neither attribute, so links open in the same tab. */
-  externalLinksNewTab?: boolean;
+  openLinksInNewTab?: boolean;
   /**
    * Safe HTML tags written without attributes (b, strong, i, em, u, s, del, ins, mark, small, kbd, sub, sup) become elements. Default true.
    * false shows them as text. An array narrows the list, and names outside the built-in list are ignored. A tag with any attribute, and every other tag, stays text. <br> always works.
    * The list also holds `details`, which turns on collapsible blocks (<details>, an optional <summary> line, content, </details>, each tag alone on its line). Leave it out of an array to turn them off.
    */
-  html?: boolean | string[];
+  allowedHtmlTags?: boolean | string[];
   /**
    * Images. Default true: `![alt](url)` becomes an <img> when the URL passes the same checks as a link, limited to http, https, and paths.
    * An array of origins ('https://cdn.example.com') loads only from those, and site and relative paths still work. false, or an image that is refused, shows `Image not shown: alt` (see `labels.imageNotShown`) instead.
@@ -45,7 +45,7 @@ export interface Options {
    */
   footnotes?: boolean;
   /**
-   * Citations. Default false. `[1]`, `[1][2]`, `[1, 2]`, and `[web:1]` (numbers 1 to 999) become small buttons (`sup.limmat-cite > button[data-cite]`), for search answers and RAG prompts that cite sources by number.
+   * Citations. Default false. `[1]`, `[1][2]`, `[1, 2]`, and `[web:1]` (numbers 1 to 999) become small buttons (`sup.limmat-citation > button[data-cite]`), for search answers and RAG prompts that cite sources by number.
    * limmat knows no URLs: handle a click with `onCitationClick`, or add your own listeners (for a hover card) and read `data-cite`. Brackets in code and in link text stay as written, and so do `[1](url)`, a link, and a `[1]` followed by `:`.
    * It is opt-in because text like `arr[1]` becomes a citation too.
    */
@@ -58,16 +58,16 @@ export interface Options {
   throttleMs?: number;
   /** Prefix for every generated class: letters, digits, `_` and `-`, starting with a letter or `_`. Default 'limmat', also for anything else. The bundled style.css only styles the default prefix. */
   classPrefix?: string;
-  /** Visible and accessible text, for translation. Defaults: copy 'Copy', copied 'Copied', table 'Table', done 'Completed', todo 'Not completed', imageNotShown 'Image not shown', footnotes 'Footnotes' (the name of a list of notes), backref 'Back to reference' (followed by its number), citation 'Source' (followed by its number), and the alert titles note 'Note', tip 'Tip', important 'Important', warning 'Warning', caution 'Caution'. An empty or blank label uses its default. */
+  /** Visible and accessible text, for translation. Defaults: copy 'Copy', copied 'Copied', table 'Table' (the name of a table's scroll region), taskChecked 'Completed' and taskUnchecked 'Not completed' (the names of task checkboxes), imageNotShown 'Image not shown', footnotes 'Footnotes' (the name of a list of notes), footnoteBackref 'Back to reference' (followed by its number), citation 'Source' (followed by its number), and the alert titles note 'Note', tip 'Tip', important 'Important', warning 'Warning', caution 'Caution'. An empty or blank label uses its default. */
   labels?: {
     copy?: string;
     copied?: string;
     table?: string;
-    done?: string;
-    todo?: string;
+    taskChecked?: string;
+    taskUnchecked?: string;
     imageNotShown?: string;
     footnotes?: string;
-    backref?: string;
+    footnoteBackref?: string;
     citation?: string;
     note?: string;
     tip?: string;
@@ -156,10 +156,10 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
   const protocols = (
     Array.isArray(o.allowedProtocols) ? o.allowedProtocols : ['https', 'http', 'mailto', 'tel', 'irc', 'ircs', 'xmpp']
   ).map((p) => `${p}`.toLowerCase().replace(/:?$/, ':'));
-  const internal = o.isInternalPath
+  const internal = o.isPathAllowed
     ? (p: string) => {
         try {
-          return !!o.isInternalPath!(p);
+          return !!o.isPathAllowed!(p);
         } catch {
           return false;
         }
@@ -181,16 +181,18 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     const s = safeUrl(href, imgProtocols, internal);
     return s && (!imgOrigins || !/^https?:/i.test(s) || imgOrigins.has(originOf(s))) ? s : null;
   };
-  const newTab = o.externalLinksNewTab !== false;
+  const newTab = o.openLinksInNewTab !== false;
   const tags: ReadonlySet<string> = new Set(
-    o.html === false
+    o.allowedHtmlTags === false
       ? []
-      : Array.isArray(o.html)
-        ? o.html.map((x) => `${x}`.toLowerCase()).filter((x) => (HTML_TAGS as readonly string[]).includes(x))
+      : Array.isArray(o.allowedHtmlTags)
+        ? o.allowedHtmlTags.map((x) => `${x}`.toLowerCase()).filter((x) => (HTML_TAGS as readonly string[]).includes(x))
         : HTML_TAGS,
   );
   const details =
-    o.html === undefined || o.html === true || (Array.isArray(o.html) && o.html.some((x) => `${x}`.toLowerCase() === 'details'));
+    o.allowedHtmlTags === undefined ||
+    o.allowedHtmlTags === true ||
+    (Array.isArray(o.allowedHtmlTags) && o.allowedHtmlTags.some((x) => `${x}`.toLowerCase() === 'details'));
   const throttle = Number.isFinite(o.throttleMs) ? (o.throttleMs as number) : 50;
   // A prefix that is not a plain class name (spaces, quotes, dots) would break the selectors and the class list.
   const px = typeof o.classPrefix === 'string' && /^[A-Za-z_][\w-]*$/.test(o.classPrefix) ? o.classPrefix : 'limmat';
@@ -207,11 +209,11 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     copy: lab(lb.copy, 'Copy'),
     copied: lab(lb.copied, 'Copied'),
     table: lab(lb.table, 'Table'),
-    done: lab(lb.done, 'Completed'),
-    todo: lab(lb.todo, 'Not completed'),
+    taskChecked: lab(lb.taskChecked, 'Completed'),
+    taskUnchecked: lab(lb.taskUnchecked, 'Not completed'),
     imageNotShown: lab(lb.imageNotShown, 'Image not shown'),
     footnotes: lab(lb.footnotes, 'Footnotes'),
-    backref: lab(lb.backref, 'Back to reference'),
+    footnoteBackref: lab(lb.footnoteBackref, 'Back to reference'),
     citation: lab(lb.citation, 'Source'),
     note: lab(lb.note, 'Note'),
     tip: lab(lb.tip, 'Tip'),
@@ -340,7 +342,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       .join('');
 
   const mathCls = (disp: boolean, open: boolean) =>
-    cls('math') + (disp ? ` ${cls('math-display')}` : '') + (open ? ` ${cls('math-open')}` : '');
+    cls('math') + (disp ? ` ${cls('math-display')}` : '') + (open ? ` ${cls('math-streaming')}` : '');
 
   /**
    * The box for one formula. A finished one (`hooked`) holds its tex as text and is queued for the hook, unless it is over a limit,
@@ -503,7 +505,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       if (!il) wait({ k: x.ref!, ns, x });
     } else if (il) emit(parent, x.kids, true);
     else {
-      const a = h('a', cls('ref'));
+      const a = h('a', cls('ref-pending'));
       parent.append(a);
       emit(a, x.kids, true);
       if (x.ref) wait({ k: x.ref, ns: [a], x });
@@ -531,7 +533,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
       else if (x.k === 'm') f.el.append(mathBox(x.s, x.disp, !x.open, false));
       else if (x.k === 'f') {
         const [num, k] = fnUse(x.s, !f.il);
-        const sup = h('sup', cls('fnref'));
+        const sup = h('sup', cls('footnote-ref'));
         if (f.il)
           sup.append(String(num)); // in link text: no link inside a link
         else {
@@ -546,7 +548,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
           f.el.append(x.raw); // in link text: as written, no button inside a link
         else {
           const num = x.s.replace('web:', '');
-          const sup = h('sup', cls('cite'));
+          const sup = h('sup', cls('citation'));
           const b = h('button', undefined, num);
           b.setAttribute('type', 'button');
           b.setAttribute('data-cite', x.s); // checked by the citation pattern in parseInline()
@@ -644,23 +646,23 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
         const lang = u.lang;
         const shown = lang.replace(UNSEEN, ''); // a bidi override in the label would reorder the text next to it
         const text = fenceText(u, L, c0);
-        const wrap = h('div', cls('code'));
-        const head = h('div', cls('code-head'));
+        const wrap = h('div', cls('code-block'));
+        const head = h('div', cls('code-header'));
         if (shown) {
-          const l = h('span', cls('lang'), shown);
+          const l = h('span', cls('code-lang'), shown);
           l.setAttribute('aria-hidden', 'true');
           head.append(l);
         }
         const btn = h('button', cls('copy'), label.copy);
         btn.setAttribute('type', 'button');
         btn.setAttribute('aria-label', `${label.copy} ${shown || 'code'}`);
-        const status = h('span', cls('status'));
+        const status = h('span', cls('copy-status'));
         status.setAttribute('role', 'status');
         head.append(btn, status);
         const pre = h('pre');
         pre.setAttribute('tabindex', '0');
         // A language name that is longer than 20 characters or has other characters than these gets no class.
-        const code = h('code', /^[\w+#-]{1,20}$/.test(lang) ? cls('lang-' + lang.toLowerCase()) : '');
+        const code = h('code', /^[\w+#-]{1,20}$/.test(lang) ? 'language-' + lang.toLowerCase() : '');
         code.append(doc.createTextNode(text));
         pre.append(code);
         wrap.append(head, pre);
@@ -741,7 +743,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
           box.setAttribute('type', 'checkbox');
           box.setAttribute('disabled', '');
           if (tk[1] !== ' ') box.setAttribute('checked', '');
-          box.setAttribute('aria-label', tk[1] === ' ' ? label.todo : label.done);
+          box.setAttribute('aria-label', tk[1] === ' ' ? label.taskUnchecked : label.taskChecked);
           lead = box;
           body[0] = body[0].slice(tk[0].length);
         }
@@ -773,10 +775,10 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
         const last = li.lastElementChild;
         const into = last?.localName === 'p' ? last : li;
         for (let k = 1; k <= refs; k++) {
-          const a = h('a', cls('fnback'), '↩');
+          const a = h('a', cls('footnote-backref'), '↩');
           if (k > 1) a.append(h('sup', undefined, String(k)));
           a.setAttribute('href', `#${refId(num, k)}`);
-          a.setAttribute('aria-label', `${label.backref} ${num}${k > 1 ? `-${k}` : ''}`);
+          a.setAttribute('aria-label', `${label.footnoteBackref} ${num}${k > 1 ? `-${k}` : ''}`);
           if (into !== li || k > 1) into.append(' ');
           into.append(a);
         }
@@ -1161,15 +1163,15 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     if (!t || !container.contains(t)) return;
     if (t.tagName === 'A') {
       // A footnote link focuses its target in this container: the browser's own jump would miss one inside a shadow root.
-      if (t.parentElement?.classList.contains(cls('fnref')) || t.classList.contains(cls('fnback'))) {
+      if (t.parentElement?.classList.contains(cls('footnote-ref')) || t.classList.contains(cls('footnote-backref'))) {
         ev.preventDefault();
         (container.querySelector(t.getAttribute('href')!) as HTMLElement | null)?.focus();
       } else if (o.onLinkClick?.(t.getAttribute('href') ?? '', ev) === true) ev.preventDefault();
-    } else if (t.hasAttribute('data-cite') && t.parentElement?.classList.contains(cls('cite'))) {
+    } else if (t.hasAttribute('data-cite') && t.parentElement?.classList.contains(cls('citation'))) {
       o.onCitationClick?.(t.getAttribute('data-cite')!, ev);
     } else if (t.classList.contains(cls('copy'))) {
-      const code = t.closest('.' + cls('code'))?.querySelector('code');
-      const status = t.parentElement?.querySelector('.' + cls('status'));
+      const code = t.closest('.' + cls('code-block'))?.querySelector('code');
+      const status = t.parentElement?.querySelector('.' + cls('copy-status'));
       const ep = epoch;
       copy(code?.textContent ?? '').then((ok) => {
         if (!ok || dead || ep !== epoch) return;

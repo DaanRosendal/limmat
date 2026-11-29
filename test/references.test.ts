@@ -9,7 +9,7 @@ const O = (md: string, o: Options = {}) => renderOpen(md, o).innerHTML;
 const ext = (href: string, text: string) =>
   '<a class="limmat-link" href="' + href + '" target="_blank" rel="noopener noreferrer">' + text + '</a>';
 const site = (href: string, text: string) => '<a class="limmat-link" href="' + href + '">' + text + '</a>';
-const pend = (text: string) => '<a class="limmat-ref">' + text + '</a>';
+const pend = (text: string) => '<a class="limmat-ref-pending">' + text + '</a>';
 
 describe('reference links, finished text', () => {
   const cases: [string, string, string][] = [
@@ -80,7 +80,7 @@ describe('reference links, finished text', () => {
     expect(R('[Reuters][1] says[1].\n\n[1]: https://e.com/r\n', { citations: true })).toBe(
       '<p>' +
         ext('https://e.com/r', 'Reuters') +
-        ' says<sup class="limmat-cite"><button type="button" data-cite="1" aria-label="Source 1">1</button></sup>.</p>',
+        ' says<sup class="limmat-citation"><button type="button" data-cite="1" aria-label="Source 1">1</button></sup>.</p>',
     );
   });
 

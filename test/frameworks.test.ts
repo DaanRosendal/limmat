@@ -202,7 +202,7 @@ describe.each(kinds)('$name wrapper', (kind) => {
   it('a changed option renders the message again with it, and the text keeps growing', async () => {
     const md = 'see [1] and *more';
     const m = await kind.mount({ text: md });
-    expect(box(m).querySelector('.limmat-cite')).toBeNull();
+    expect(box(m).querySelector('.limmat-citation')).toBeNull();
     await m.set({ text: md, options: { citations: true } });
     expect(box(m).innerHTML).toBe(renderOpen(md, { citations: true }).innerHTML);
     await m.set({ text: `${md}* [2]` });
@@ -226,9 +226,9 @@ describe.each(kinds)('$name wrapper', (kind) => {
       return true;
     };
     const md = 'a [link](https://example.com) and **b';
-    const m = await kind.mount({ text: md }, { onLinkClick: onLinkClick('first'), labels: { copy: 'C' }, html: ['b'] });
+    const m = await kind.mount({ text: md }, { onLinkClick: onLinkClick('first'), labels: { copy: 'C' }, allowedHtmlTags: ['b'] });
     const p = box(m).querySelector('p');
-    await m.set({ text: md, options: { onLinkClick: onLinkClick('second'), labels: { copy: 'C' }, html: ['b'] } });
+    await m.set({ text: md, options: { onLinkClick: onLinkClick('second'), labels: { copy: 'C' }, allowedHtmlTags: ['b'] } });
     expect(box(m).querySelector('p')).toBe(p);
     box(m).querySelector('a')?.click();
     expect(calls).toEqual(['second']);
@@ -260,7 +260,7 @@ describe.each(kinds)('$name wrapper', (kind) => {
     };
     const m = await kind.mount({ text: 'see [2]' }, { citations: true, onCitationClick: onCitationClick('first') });
     await m.set({ text: 'see [2]', options: { citations: true, onCitationClick: onCitationClick('second') } });
-    box(m).querySelector<HTMLElement>('.limmat-cite button')?.click();
+    box(m).querySelector<HTMLElement>('.limmat-citation button')?.click();
     expect(calls).toEqual(['second 2']);
   });
 
@@ -355,7 +355,7 @@ describe('vue specifics: options', () => {
     app.mount(el);
     cleanups.push(() => app.unmount());
     await nextTick();
-    expect(el.querySelector('.limmat-cite')).toBeNull();
+    expect(el.querySelector('.limmat-citation')).toBeNull();
     opts.citations = true;
     await nextTick();
     expect(el.firstElementChild?.innerHTML).toBe(renderOpen('see [1] and *more', { citations: true }).innerHTML);

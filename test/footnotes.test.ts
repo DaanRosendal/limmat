@@ -115,10 +115,14 @@ describe('footnotes, finished text', () => {
   });
 
   it('uses the labels and the class prefix', () => {
-    const el = render('A[^1]\n\n[^1]: d\n', 'whole', { ...on, classPrefix: 'x', labels: { backref: 'Zurück zu', footnotes: 'Fußnoten' } });
+    const el = render('A[^1]\n\n[^1]: d\n', 'whole', {
+      ...on,
+      classPrefix: 'x',
+      labels: { footnoteBackref: 'Zurück zu', footnotes: 'Fußnoten' },
+    });
     const out = norm(el.innerHTML);
     expect(out).toContain('<section class="x-footnotes" aria-label="Fußnoten">');
-    expect(out).toContain('<sup class="x-fnref"><a href="#x-N-fn-1" id="x-N-fnref-1">1</a></sup>');
+    expect(out).toContain('<sup class="x-footnote-ref"><a href="#x-N-fn-1" id="x-N-fnref-1">1</a></sup>');
     expect(out).toContain('aria-label="Zurück zu 1"');
   });
 

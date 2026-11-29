@@ -1,7 +1,7 @@
 // Inline markdown to a small tree. Tokenizing is one pass, emphasis uses the CommonMark delimiter stack (linear),
 // and `spec` closes unfinished constructs speculatively so a half-streamed reply never shows raw markers.
 
-/** The HTML tags that become elements, only when written without attributes. An `html` option can narrow this list but never extend it. */
+/** The HTML tags that become elements, only when written without attributes. The `allowedHtmlTags` option can narrow this list but never extend it. */
 export const HTML_TAGS = ['b', 'strong', 'i', 'em', 'u', 's', 'del', 'ins', 'mark', 'small', 'kbd', 'sub', 'sup'] as const;
 const DEFAULT_TAGS: ReadonlySet<string> = new Set(HTML_TAGS);
 

@@ -27,7 +27,7 @@ test('the Showcase plays first, and it is the stream that is checked in the dock
   await page.click('#finish');
   await expect(page.locator('#out blockquote.limmat-alert-tip')).toBeVisible();
   await expect(page.locator('#out table')).toBeVisible();
-  await expect(page.locator('#out .limmat-code code span').first()).toBeAttached(); // the highlighter coloured the code
+  await expect(page.locator('#out .limmat-code-block code span').first()).toBeAttached(); // the highlighter coloured the code
   await expect(page.locator('#out .limmat-math .katex')).toHaveCount(2); // the inline and the display formula, drawn by KaTeX
   await expect(page.locator('#open-readout')).toContainText('Done');
 });
@@ -89,7 +89,7 @@ test('the scrubber rebuilds the output at a position and stays paused', async ({
   expect(Array.from(raw).length).toBe(70);
   expect(raw).toMatch(/^Here is a small retry helper:\n\n```ts\n/);
   // The fence is still open, and its code is already on the page.
-  await expect(page.locator('#out .limmat-code')).toHaveCount(1);
+  await expect(page.locator('#out .limmat-code-block')).toHaveCount(1);
   await expect(page.locator('#out code')).toContainText('async function');
 });
 
@@ -231,7 +231,7 @@ test('the Attack stream runs nothing, loads nothing, and shows the payloads as t
   expect(hrefs).toEqual(['https://example.com']);
   await expect(out).toContainText('<script>alert(1)</script>');
   await expect(out).toContainText('<img src=x onerror=alert(1)>');
-  await expect(out.locator('.limmat-lang')).toHaveText('a');
+  await expect(out.locator('.limmat-code-lang')).toHaveText('a');
   // Nested quotes are capped, and clicking the link never leaves the page.
   expect(await out.locator('blockquote').count()).toBeLessThan(40);
   await page.evaluate(() => {

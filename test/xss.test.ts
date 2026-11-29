@@ -23,9 +23,9 @@ describe('xss battery', () => {
     expect(a[0].getAttribute('target')).toBe('_blank');
     expect(a[1].getAttribute('target')).toBeNull();
   });
-  it('externalLinksNewTab: false leaves external links without target and rel', () => {
+  it('openLinksInNewTab: false leaves external links without target and rel', () => {
     const a = render('[x](https://e.com) [y](http://e.com) [z](/p/) [m](mailto:a@b.c)', 'whole', {
-      externalLinksNewTab: false,
+      openLinksInNewTab: false,
     }).querySelectorAll('a');
     expect(a.length).toBe(4);
     for (const el of Array.from(a)) {
@@ -33,19 +33,19 @@ describe('xss battery', () => {
       expect(el.hasAttribute('rel')).toBe(false);
     }
   });
-  it('externalLinksNewTab: true is the default behavior', () => {
-    const a = render('[x](https://e.com)', 'whole', { externalLinksNewTab: true }).querySelector('a')!;
+  it('openLinksInNewTab: true is the default behavior', () => {
+    const a = render('[x](https://e.com)', 'whole', { openLinksInNewTab: true }).querySelector('a')!;
     expect(a.getAttribute('target')).toBe('_blank');
     expect(a.getAttribute('rel')).toBe('noopener noreferrer');
   });
-  it('allowedProtocols and isInternalPath are honored', () => {
+  it('allowedProtocols and isPathAllowed are honored', () => {
     expect(render('[x](mailto:a@b.c)', 'whole', { allowedProtocols: ['https:'] }).querySelector('a')).toBeNull();
-    const root = render('[x](/no/) [y](/yes/)', 'whole', { isInternalPath: (p) => p === '/yes/' });
+    const root = render('[x](/no/) [y](/yes/)', 'whole', { isPathAllowed: (p) => p === '/yes/' });
     expect(Array.from(root.querySelectorAll('a')).map((a) => a.getAttribute('href'))).toEqual(['/yes/']);
   });
   it('fence language becomes a sanitized class only', () => {
     const code = render('```ts\nx\n```').querySelector('code')!;
-    expect(code.className).toMatch(/^limmat-lang-ts$/);
+    expect(code.className).toMatch(/^language-ts$/);
     expect(render('```a"b\nx\n```').querySelector('code')!.className).toBe('');
   });
 });

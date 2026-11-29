@@ -3,7 +3,7 @@ import { el } from './els.js';
 import { s } from './state.js';
 
 function kindOf(n) {
-  if (n.matches('.limmat-code')) return 'code block';
+  if (n.matches('.limmat-code-block')) return 'code block';
   if (n.matches('.limmat-table-wrap')) return 'table';
   if (/^(UL|OL)$/.test(n.tagName)) return 'list';
   if (/^H[1-6]$/.test(n.tagName)) return 'heading';

@@ -10,7 +10,17 @@ const O = (md: string, o: Options = on) => renderOpen(md, o).innerHTML;
 const cite = (id: string, px = 'limmat', word = 'Source') => {
   const n = id.replace('web:', '');
   return (
-    '<sup class="' + px + '-cite"><button type="button" data-cite="' + id + '" aria-label="' + word + ' ' + n + '">' + n + '</button></sup>'
+    '<sup class="' +
+    px +
+    '-citation"><button type="button" data-cite="' +
+    id +
+    '" aria-label="' +
+    word +
+    ' ' +
+    n +
+    '">' +
+    n +
+    '</button></sup>'
   );
 };
 
@@ -53,7 +63,7 @@ describe('citations, finished text', () => {
 
   it('works next to footnotes', () => {
     const el = render('A[^1][2]\n\n[^1]: n\n', 'whole', { citations: true, footnotes: true });
-    expect(el.querySelectorAll('.limmat-fnref').length).toBe(1);
+    expect(el.querySelectorAll('.limmat-footnote-ref').length).toBe(1);
     expect(Array.from(el.querySelectorAll('button[data-cite]')).map((b) => b.getAttribute('data-cite'))).toEqual(['2']);
   });
 

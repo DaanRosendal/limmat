@@ -121,7 +121,7 @@ for (const policy of [undefined, LOOSE]) {
         md.write(doc.slice(i, i + 3));
         await wait(6);
         const clone = out.cloneNode(true) as HTMLElement;
-        for (const k of Array.from(clone.querySelectorAll('mjx-container, .limmat-math-open'))) k.remove();
+        for (const k of Array.from(clone.querySelectorAll('mjx-container, .limmat-math-streaming'))) k.remove();
         const m = /\\\(|\\\[|\$\$/.exec(clone.textContent ?? '');
         if (m) leaks.push(`${m[0]} at ${i}`);
       }
@@ -207,7 +207,7 @@ test('an open formula is drawn by MathJax while it streams, and the finished one
     let until = Date.now() + 20000;
     while (Date.now() < until && !box?.querySelector('svg')) await wait(50);
     const open = box?.querySelector('[data-latex]')?.getAttribute('data-latex');
-    const pending = box?.classList.contains('limmat-math-open');
+    const pending = box?.classList.contains('limmat-math-streaming');
     md.write('2}$$ b');
     md.end();
     until = Date.now() + 20000;

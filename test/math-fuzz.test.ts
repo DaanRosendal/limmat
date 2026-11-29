@@ -108,7 +108,7 @@ describe('math: no delimiter shows while streaming', () => {
     const first: Element[] = [];
     for (const c of md) {
       r.write(c);
-      const now = Array.from(root.querySelectorAll('.limmat-math:not(.limmat-math-open)'));
+      const now = Array.from(root.querySelectorAll('.limmat-math:not(.limmat-math-streaming)'));
       for (const [k, el] of now.entries()) {
         if (first[k]) expect(el).toBe(first[k]);
         else first[k] = el;

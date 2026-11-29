@@ -65,7 +65,7 @@ describe('limmat/katex with the real KaTeX', () => {
           continue;
         }
         drawn++;
-        expect(box.classList.contains('limmat-math-open')).toBe(false);
+        expect(box.classList.contains('limmat-math-streaming')).toBe(false);
       }
       expect(drawn).toBeGreaterThan(t.length - 3);
       expect(root.querySelector('.katex-error')).toBeNull();

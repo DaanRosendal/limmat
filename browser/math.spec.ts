@@ -226,7 +226,7 @@ test('an open formula is drawn with KaTeX while it streams, keeps its box, and n
       const box = boxes[w < e1 ? 0 : 1];
       if (!box) continue; // no tex to draw yet
       open++;
-      if (box.querySelector('.katex') && !box.classList.contains('limmat-math-open')) {
+      if (box.querySelector('.katex') && !box.classList.contains('limmat-math-streaming')) {
         drawn++;
         was = true;
       } else if (was) back++;

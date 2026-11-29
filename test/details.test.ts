@@ -196,9 +196,9 @@ describe('details blocks', () => {
     });
   });
 
-  describe('the html option', () => {
+  describe('the allowedHtmlTags option', () => {
     const literal = '<p>&lt;details&gt;\n&lt;summary&gt;S&lt;/summary&gt;\nB\n&lt;/details&gt;</p>';
-    const off: [string, Options['html']][] = [
+    const off: [string, Options['allowedHtmlTags']][] = [
       ['false', false],
       ["['kbd']", ['kbd']],
       ["['summary']", ['summary']],
@@ -206,17 +206,17 @@ describe('details blocks', () => {
     ];
     for (const [name, o] of off)
       it(`${name} leaves the lines as text and they do not split paragraphs`, () => {
-        expect(html(render(M, 'whole', { html: o }))).toBe(literal);
-        expect(html(render('a\n<details>\nb', 'whole', { html: o }))).toBe('<p>a\n&lt;details&gt;\nb</p>');
+        expect(html(render(M, 'whole', { allowedHtmlTags: o }))).toBe(literal);
+        expect(html(render('a\n<details>\nb', 'whole', { allowedHtmlTags: o }))).toBe('<p>a\n&lt;details&gt;\nb</p>');
       });
     it("['details'] enables the block but no inline tag, and the name is case-insensitive", () => {
-      expect(html(render(M, 'whole', { html: ['DETAILS'] }))).toBe(WELL);
-      expect(html(render('<details>\n<summary><b>x</b></summary>\n</details>', 'whole', { html: ['details'] }))).toBe(
+      expect(html(render(M, 'whole', { allowedHtmlTags: ['DETAILS'] }))).toBe(WELL);
+      expect(html(render('<details>\n<summary><b>x</b></summary>\n</details>', 'whole', { allowedHtmlTags: ['details'] }))).toBe(
         '<details><summary>&lt;b&gt;x&lt;/b&gt;</summary></details>',
       );
     });
     it('true and the default enable it', () => {
-      expect(html(render(M, 'whole', { html: true }))).toBe(WELL);
+      expect(html(render(M, 'whole', { allowedHtmlTags: true }))).toBe(WELL);
     });
   });
 

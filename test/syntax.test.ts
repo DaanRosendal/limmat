@@ -936,7 +936,7 @@ describe('indented code and tabs', () => {
     if (n.nodeType === 3) return esc(n.textContent ?? '');
     const e = n as Element;
     const tag = e.tagName.toLowerCase();
-    if (e.classList.contains('limmat-code')) return `<pre>${esc(e.querySelector('code')!.textContent ?? '')}</pre>`;
+    if (e.classList.contains('limmat-code-block')) return `<pre>${esc(e.querySelector('code')!.textContent ?? '')}</pre>`;
     const kids = Array.from(e.childNodes).map(shape).join('');
     return tag === 'hr' || tag === 'br' ? `<${tag}>` : `<${tag}>${kids}</${tag}>`;
   };
@@ -1024,7 +1024,7 @@ describe('indented code and tabs', () => {
       ['  1. x\n    >', '<ol><li>x\n&gt;</li></ol>'],
       ['> * x\n    >', '<blockquote><ul><li>x\n&gt;</li></ul></blockquote>'],
     ]);
-    const code = (md: string) => render(md).querySelector('li .limmat-code code')?.textContent;
+    const code = (md: string) => render(md).querySelector('li .limmat-code-block code')?.textContent;
     expect(code('- a\n\n      - b')).toBe('- b');
     expect(code('- a\n\n    text')).toBeUndefined();
   });
@@ -1068,7 +1068,7 @@ describe('indented code and tabs', () => {
   });
   it('the Copy button copies the text without the indent', () => {
     const root = render('    a\n      b');
-    expect(root.querySelector('.limmat-code code')!.textContent).toBe('a\n  b');
+    expect(root.querySelector('.limmat-code-block code')!.textContent).toBe('a\n  b');
     expect(root.querySelector('.limmat-copy')).not.toBeNull();
   });
 });
@@ -1212,11 +1212,11 @@ describe('CommonMark conformance fixes (#37)', () => {
       expect(render('![a](https://e.com/ü.png)').querySelector('img')?.getAttribute('src')).toBe('https://e.com/%C3%BC.png');
     });
 
-    it('isInternalPath sees the raw path and onLinkClick the encoded href', () => {
+    it('isPathAllowed sees the raw path and onLinkClick the encoded href', () => {
       const paths = new Set<string>();
       const clicks: string[] = [];
       const root = render('[a](/ü)', 'whole', {
-        isInternalPath: (p) => (paths.add(p), true),
+        isPathAllowed: (p) => (paths.add(p), true),
         onLinkClick: (href) => (clicks.push(href), true),
       });
       root.querySelector('a')?.click();
@@ -1344,9 +1344,9 @@ describe('CommonMark conformance fixes (#37)', () => {
       ).toBe('diagram.png');
     });
 
-    it('isInternalPath sees the relative path and can refuse it, and onLinkClick gets it', () => {
+    it('isPathAllowed sees the relative path and can refuse it, and onLinkClick gets it', () => {
       const paths = new Set<string>();
-      const root = render('[a](guide.md) [b](/ok)', 'whole', { isInternalPath: (p) => (paths.add(p), p.startsWith('/')) });
+      const root = render('[a](guide.md) [b](/ok)', 'whole', { isPathAllowed: (p) => (paths.add(p), p.startsWith('/')) });
       expect(html(root)).toBe('<p>a <a href="/ok">b</a></p>');
       expect([...paths].sort()).toEqual(['/ok', 'guide.md']);
       const clicks: string[] = [];

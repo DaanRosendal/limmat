@@ -48,7 +48,7 @@ describe('renderToString', () => {
     expect(bad).toEqual([]);
   });
   it('honors the options like the DOM path does', () => {
-    const o: Options = { images: false, classPrefix: 'x', html: ['kbd'], externalLinksNewTab: false, labels: { copy: 'Kopieer' } };
+    const o: Options = { images: false, classPrefix: 'x', allowedHtmlTags: ['kbd'], openLinksInNewTab: false, labels: { copy: 'Kopieer' } };
     for (const [name, md] of docs) expect(renderToString(md, o), name).toBe(viaDom(md, o));
     expect(renderToString('```\nx\n```', { labels: { copy: 'Kopieer' } })).toContain('>Kopieer</button>');
   });

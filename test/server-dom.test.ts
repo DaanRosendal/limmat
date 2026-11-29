@@ -69,7 +69,7 @@ describe('on a server, with no global document', () => {
         expect(bad).toEqual([]);
       });
       it('honors the options', () => {
-        const o: Options = { images: false, classPrefix: 'x', html: ['kbd'], externalLinksNewTab: false };
+        const o: Options = { images: false, classPrefix: 'x', allowedHtmlTags: ['kbd'], openLinksInNewTab: false };
         for (const [name, md] of docs.slice(0, 40)) expect(run(libs[lib], md, o), name).toBe(run(libs.jsdom, md, o));
       });
     });

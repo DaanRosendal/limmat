@@ -148,7 +148,7 @@ for (const [name, opts] of [
     await page.evaluate((reply) => {
       const root = document.getElementById('root')!;
       root.replaceChildren();
-      const r = (window as any).limmat.createRenderer(root, { isInternalPath: () => true });
+      const r = (window as any).limmat.createRenderer(root, { isPathAllowed: () => true });
       r.write(reply);
       r.end();
     }, REPLY);
@@ -171,7 +171,7 @@ test('the stylesheet also styles a renderer inside a shadow root', async ({ page
     const r = (window as any).limmat.createRenderer(mount);
     r.write('```\nx\n```\n\n[a](https://a.com)');
     r.end();
-    const code = getComputedStyle(mount.querySelector('.limmat-code')!);
+    const code = getComputedStyle(mount.querySelector('.limmat-code-block')!);
     const link = getComputedStyle(mount.querySelector('a')!);
     return { border: code.borderTopWidth + ' ' + code.borderTopColor, link: link.color };
   });

@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** clearer option names: `html` is now `allowedHtmlTags`, `isInternalPath` is `isPathAllowed`, and `externalLinksNewTab` is `openLinksInNewTab`. Rename them in your options.
+- **Breaking:** the labels `done`, `todo`, and `backref` are now `taskChecked`, `taskUnchecked`, and `footnoteBackref`, and `speedHighlight`'s `maxLine` is `maxLineLength`.
+- **Breaking:** renamed classes: `limmat-code` to `limmat-code-block`, `-code-head` to `-code-header`, `-lang` to `-code-lang`, `-status` to `-copy-status`, `-cite` to `-citation`, `-fnref` to `-footnote-ref`, and `-fnback` to `-footnote-backref`. Update custom CSS.
+- **Breaking:** a code block's `<code>` has `language-ts` instead of `limmat-lang-ts`, the class highlighters look for, and the in-progress classes `limmat-ref` and `limmat-math-open` are now `limmat-ref-pending` and `limmat-math-streaming`.
+
 ## [0.7.0] - 2026-11-29
 
 ### Changed

@@ -156,8 +156,8 @@ describe('images with an origin allow-list', () => {
     expect(srcs('![a](/img/a.png)')).toEqual(['/img/a.png']);
   });
 
-  it('isInternalPath also gates image paths', () => {
-    const o: Options = { images: true, isInternalPath: (p) => p.startsWith('/ok/') };
+  it('isPathAllowed also gates image paths', () => {
+    const o: Options = { images: true, isPathAllowed: (p) => p.startsWith('/ok/') };
     expect(srcs('![a](/ok/a.png) ![b](/no/b.png)', o)).toEqual(['/ok/a.png']);
   });
 });

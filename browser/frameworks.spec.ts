@@ -163,11 +163,11 @@ for (const { name } of kinds) {
       expect(kept).toBe(true);
       await page.locator('.msg a').click();
       expect(await page.evaluate(() => (window as any).clicks)).toEqual([2]);
-      await expect(page.locator('.msg .limmat-cite')).toHaveCount(0);
+      await expect(page.locator('.msg .limmat-citation')).toHaveCount(0);
       await page.evaluate(async () => (window as any).app.cite(true));
-      await expect(page.locator('.msg .limmat-cite button')).toHaveText('1');
+      await expect(page.locator('.msg .limmat-citation button')).toHaveText('1');
       await page.evaluate(async (t) => (window as any).app.set(t, true), `${md}* [2]`);
-      await expect(page.locator('.msg .limmat-cite')).toHaveCount(2);
+      await expect(page.locator('.msg .limmat-citation')).toHaveCount(2);
       await expect(page.locator('.msg em')).toHaveText('text');
       expect(problems).toEqual([]);
     });

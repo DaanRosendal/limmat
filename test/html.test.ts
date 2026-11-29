@@ -112,8 +112,8 @@ describe('half-open tags while streaming show no raw markers', () => {
   for (const [name, md, expected] of cases) it(name, () => expect(html(renderOpen(md))).toBe(expected));
 });
 
-describe('the html option', () => {
-  const o = (x: Options['html']): Options => ({ html: x });
+describe('the allowedHtmlTags option', () => {
+  const o = (x: Options['allowedHtmlTags']): Options => ({ allowedHtmlTags: x });
   it('false turns the tags off, but <br> still works', () => {
     const root = render('<kbd>x</kbd> <b>y</b> a<br>b', 'whole', o(false));
     expect(root.querySelector('kbd,b')).toBeNull();

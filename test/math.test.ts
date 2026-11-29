@@ -153,7 +153,9 @@ describe('inline math while streaming, before anything is drawn', () => {
   it('the finished text closes a digit opener at the end', () => expect(R('a $5x$')).toBe('<p>a <span>I[5x]</span></p>'));
 
   it('an open formula is a pending box until it is drawn, and a closed one is the hook box', () => {
-    expect(renderOpen('a \\(x', { renderMath: closedOnly }).innerHTML).toBe('<p>a <span class="limmat-math limmat-math-open">x</span></p>');
+    expect(renderOpen('a \\(x', { renderMath: closedOnly }).innerHTML).toBe(
+      '<p>a <span class="limmat-math limmat-math-streaming">x</span></p>',
+    );
     expect(renderOpen('a \\(x', on).innerHTML).toBe('<p>a <span class="limmat-math">I[x]</span></p>');
     expect(renderOpen('a \\(x\\)', on).innerHTML).toBe('<p>a <span class="limmat-math">I[x]</span></p>');
     expect(renderOpen('a $$x$$', on).innerHTML).toBe('<p>a <span class="limmat-math limmat-math-display">D[x]</span></p>');
@@ -240,7 +242,7 @@ describe('block math while streaming, before anything is drawn', () => {
 
   it('an open block is a pending box until it is drawn, a closed one the hook box', () => {
     expect(renderOpen('$$\nx', { renderMath: closedOnly }).innerHTML).toBe(
-      '<div class="limmat-math limmat-math-display limmat-math-open">x</div>',
+      '<div class="limmat-math limmat-math-display limmat-math-streaming">x</div>',
     );
     expect(renderOpen('$$\nx', on).innerHTML).toBe('<div class="limmat-math limmat-math-display">D[x]</div>');
     expect(renderOpen('$$\nx\n$$\n', on).innerHTML).toBe('<div class="limmat-math limmat-math-display">D[x]</div>');
@@ -294,7 +296,7 @@ describe('open formulas are drawn while they stream', () => {
       },
     });
     r.write('a \\(x');
-    expect(root.innerHTML).toBe('<p>a <span class="limmat-math limmat-math-open">x</span></p>');
+    expect(root.innerHTML).toBe('<p>a <span class="limmat-math limmat-math-streaming">x</span></p>');
   });
 
   it('keeps one box while the formula grows, and the finished formula takes it over', () => {
