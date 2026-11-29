@@ -159,7 +159,9 @@ function refBlock(r: R): string {
     () => `${'#'.repeat(1 + Math.floor(r() * 3))} ${ref()}`,
     () => `[Docs]: /d\n\n${words(r, 1)} [docs] ${words(r, 1)}`,
     () => `![${words(r, 1)}][${lab()}]`,
-  ][Math.floor(r() * 9)]();
+    // Emphasis inside a shortcut, which pairs inside its brackets (#32).
+    () => `[*Em* x]: /e\n\n${words(r, 1)} [*Em* x] and *${words(r, 1)} [*Em* x] ${words(r, 1)}*`,
+  ][Math.floor(r() * 10)]();
 }
 const genRefBlocks = (r: R) => Array.from({ length: 2 + Math.floor(r() * 4) }, () => (r() < 0.6 ? refBlock(r) : block(r)));
 const genCiteBlocks = (r: R) => Array.from({ length: 2 + Math.floor(r() * 4) }, () => (r() < 0.6 ? citeBlock(r) : block(r)));

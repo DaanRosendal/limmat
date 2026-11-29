@@ -199,4 +199,6 @@ export const CORPUS: string[] = [
   'Reference links: see [the docs][1], [the *guide*][Guide], and [Guide][] or [guide], but [not this][nope] or [plain words].\n\n- a [listed][2] link\n\n> [quoted][1] and ![a picture][img]\n\n| a | b |\n|---|---|\n| [in a cell][2] | x |\n\n[1]: https://example.com/docs\n[guide]: /guide "The guide"\n[2]:\n  <https://example.com/a(b)>\n  (title)\n[img]: https://example.com/a.png\n[bad]: javascript:alert(1)\n\n[^1]: not a definition, and [bad] is text\n',
   // Percent-encoded URLs (#31): non-ASCII, brackets, a backtick, a stray %, and an IPv6 host.
   'See [Zürich](https://x.com/Zürich), [a path](/φου "t"), <https://x.com/?s=][r]>, <https://x.com/a`b>, [pct](/a%20b%zz), and [v6](http://[::1]:8080/x[1]).\n\n![bild](https://e.com/ü.png) and [ref]\n\n[ref]: /ü\n',
+  // Shortcut references with emphasis inside (#32), defined at the end, and some whose emphasis reaches outside.
+  'See [*the guide* here] and [[**bold** ref]], ![*an* image], *a [*b*] c*, *x [a*b] and [**a*] or [*undefined* one].\n\n- a [*listed* ref]\n\n[*the guide* here]: /guide\n[**bold** ref]: https://example.com/b\n[*an* image]: https://example.com/a.png\n[*b*]: /b\n[a*b]: /ab\n[**a*]: /x\n[*listed* ref]: /l\n',
 ];

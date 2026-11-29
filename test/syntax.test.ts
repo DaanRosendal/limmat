@@ -1207,4 +1207,28 @@ describe('CommonMark conformance fixes (#37)', () => {
       expect(clicks).toEqual(['/%C3%BC']);
     });
   });
+
+  describe('a shortcut reference may hold emphasis that pairs inside its brackets (#32)', () => {
+    it.each([
+      ['emphasis inside', '[*foo* bar]\n\n[*foo* bar]: /url', '<p><a href="/url"><em>foo</em> bar</a></p>'],
+      ['strong inside', '[**foo** bar]\n\n[**foo** bar]: /url', '<p><a href="/url"><strong>foo</strong> bar</a></p>'],
+      ['inside more brackets', '[[*foo* bar]]\n\n[*foo* bar]: /url', '<p>[<a href="/url"><em>foo</em> bar</a>]</p>'],
+      [
+        'an image',
+        '![*foo* bar]\n\n[*foo* bar]: https://e.com/a.png',
+        '<p><img alt="foo bar" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="https://e.com/a.png"></p>',
+      ],
+      ['deliberate: emphasis that reaches outside stays text', '*x [a*b]\n\n[a*b]: /url', '<p><em>x [a</em>b]</p>'],
+      ['emphasis on both sides of the brackets', '*a [*b*] c*\n\n[*b*]: /url', '<p><em>a <a href="/url"><em>b</em></a> c</em></p>'],
+      ['deliberate: a run that is only partly used inside stays text', '[**a*]\n\n[**a*]: /url', '<p>[*<em>a</em>]</p>'],
+      ['with no definition it is the text as written', '[*foo* bar] and more', '<p>[<em>foo</em> bar] and more</p>'],
+      [
+        'a definition later in the message',
+        '[*foo* bar] and more\n\n[*foo* bar]: /url',
+        '<p><a href="/url"><em>foo</em> bar</a> and more</p>',
+      ],
+    ])('%s', (_, md, want) => {
+      expect(html(render(md))).toBe(want);
+    });
+  });
 });

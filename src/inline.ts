@@ -320,6 +320,26 @@ function pairTags(t: N[], spec: boolean): N[] {
 }
 
 /** Resolve emphasis among tokens (delimiter stack, linear). Returns final nodes. */
+/** True if every emphasis marker in `t` pairs inside `t`. It resolves copies, since resolve() uses up the runs it pairs. */
+function pairsInside(t: N[]): boolean {
+  let want = 0;
+  for (const z of t) if (z.k === 'd') want += z.n!;
+  if (!want) return true;
+  const used = (ns: N[]): number => {
+    let c = 0;
+    for (const z of ns) if (z.k === 'e') c += (z.tag === 'em' ? 2 : 4) + used(z.kids as N[]);
+    return c;
+  };
+  return (
+    used(
+      resolve(
+        t.map((z) => ({ ...z })),
+        false,
+      ),
+    ) === want
+  );
+}
+
 function resolve(t: N[], spec: boolean): N[] {
   t = pairTags(t, spec);
   if (!t.some((x) => x.k === 'd')) return merge(t);
@@ -739,10 +759,12 @@ export function parseInline(s: string, spec: boolean, tags: ReadonlySet<string> 
         ts = n;
       } else {
         // A shortcut reference `[label]`: a link if the label is defined, and the text as written if not. Text whose emphasis or
-        // tags reach outside the brackets stays text, so a definition never changes how the rest of the line pairs.
+        // tags reach outside the brackets stays text, so a definition never changes how the rest of the line pairs. Emphasis
+        // that pairs inside the brackets is fine: a closer pairs with the nearest opener, so it pairs the same way with or
+        // without the link.
         const lab = s.slice(open.at!, i);
         let kids: N[] | null = labelOk(lab) ? out.slice(bi + 1) : null;
-        if (kids?.some((z) => z.k === 'd' || z.k === 'g' || z.k === '[')) kids = null;
+        if (kids?.some((z) => z.k === 'g' || z.k === '[') || (kids && !pairsInside(kids))) kids = null;
         if (kids) {
           text(i);
           kids = resolve(out.splice(bi + 1), false);

@@ -88,7 +88,7 @@ describe('reference links, finished text', () => {
     expect(R('A[^1]\n\n[^1]: /u\n')).toBe('<p>A[^1]</p><p>[^1]: /u</p>');
   });
 
-  it('deliberate: a shortcut whose text holds an emphasis marker is not a link, so emphasis never crosses a reference', () => {
+  it('deliberate: a shortcut whose emphasis reaches outside its brackets is not a link, so emphasis never crosses a reference', () => {
     // commonmark.js: <p>*<a href="/url">foo*</a></p>. A shortcut is matched before emphasis here, and only with plain text.
     expect(R('*[foo*]\n\n[foo*]: /url\n')).toBe('<p><em>[foo</em>]</p>');
   });

@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - The React, Vue, Svelte, and Solid wrappers now apply new `options` after mount: a changed setting renders the message again, and a new inline callback is used without one.
 - Link and image URLs are percent-encoded as in CommonMark, so `[a](/Zürich)` links to `/Z%C3%BCrich`. `onLinkClick` gets the encoded href, and `isInternalPath` still gets the raw path.
+- A shortcut reference with emphasis inside, such as `[*the* guide]`, becomes a link once it is defined, as in CommonMark.
 
 ## [0.6.0] - 2026-11-29
 
