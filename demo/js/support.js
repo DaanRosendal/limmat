@@ -30,6 +30,19 @@ export async function initSupport() {
       tr.append(make('td', '', r.feature.replace(/`/g, '')), status);
       if (key === 'commonmark') tr.append(make('td', '', r.spec));
       const note = make('td', '', r.note.replace(/`/g, ''));
+      // The examples the row fails on purpose, each reason with its examples in the spec, so the count can be checked.
+      for (const w of r.why ?? []) {
+        const line = make('span', 'support-why', `On purpose: ${w.reason.replace(/`/g, '')} `);
+        w.examples.forEach((n, i) => {
+          const a = make('a', '', `#${n}`);
+          a.href = `https://spec.commonmark.org/0.31.2/#example-${n}`;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          line.append(i ? ', ' : '(', a);
+        });
+        line.append(')');
+        note.append(line);
+      }
       if (key === 'beyond') note.colSpan = 2;
       tr.append(note);
       tbody.append(tr);

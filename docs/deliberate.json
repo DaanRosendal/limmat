@@ -1,0 +1,9 @@
+[
+  {"reason": "Raw HTML shows as text, for safety.", "examples": [21, 201, 308, 309, 344, 475, 476, 477, 491, 494, 524, 536, 642, 643], "test": {"file": "test/html.test.ts", "title": "tags with attributes, unknown tags, and unbalanced tags stay text"}},
+  {"reason": "An empty destination is not a link, because a click on it reloads the page.", "examples": [200, 485, 486, 487, 567], "test": {"file": "test/syntax.test.ts", "title": "deliberate: a link with an empty destination is its text, where the spec links to href=\"\""}},
+  {"reason": "A relative path whose first segment holds `:`, `&`, or `%` is not a link, so no decoding can turn it into a scheme.", "examples": [500, 503], "test": {"file": "test/syntax.test.ts", "title": "deliberate: a relative path whose first segment holds a colon, an ampersand, or a percent sign is text, so no decoding can make it a scheme"}},
+  {"reason": "Only allowed schemes become links, for safety.", "examples": [598, 599, 601], "test": {"file": "test/syntax.test.ts", "title": "deliberate: a scheme that is not allowed is still text"}},
+  {"reason": "Bare URLs and emails become links, as in GFM.", "examples": [602, 608, 611, 612], "test": {"file": "test/syntax.test.ts", "title": "urls only autolink at a word boundary"}},
+  {"reason": "A shortcut reference with an unpaired `*` or `_` stays text, because its definition may arrive later and must not change how the line pairs.", "examples": [194, 564], "test": {"file": "test/references.test.ts", "title": "deliberate: a shortcut whose emphasis reaches outside its brackets is not a link, so emphasis never crosses a reference"}},
+  {"reason": "A full reference waits for its own definition while streaming, so `[foo][bar][baz]` never falls back to a shortcut.", "examples": [569, 571], "test": {"file": "test/references.test.ts", "title": "deliberate: a full reference waits for its own definition, so the brackets before it never fall back to a shortcut"}}
+]

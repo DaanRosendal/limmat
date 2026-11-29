@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
-import { rows, specCounts } from './support-data.mjs';
+import { rows, specCounts, specReasons } from './support-data.mjs';
 
 const out = 'demo/out';
 rmSync(out, { recursive: true, force: true });
@@ -55,7 +55,8 @@ for (const f of readdirSync('node_modules/katex/dist/fonts'))
 
 const support = rows.map((r) => {
   const spec = specCounts(r);
-  return { feature: r.feature, status: r.status, note: r.note ?? '', spec: spec?.total ? `${spec.pass}/${spec.total}` : '' };
+  const why = specReasons(r).reasons;
+  return { feature: r.feature, status: r.status, note: r.note ?? '', spec: spec?.total ? `${spec.pass}/${spec.total}` : '', why };
 });
 writeFileSync(`${out}/support.json`, JSON.stringify(support));
 
