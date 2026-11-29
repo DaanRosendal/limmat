@@ -1291,4 +1291,52 @@ describe('CommonMark conformance fixes (#37)', () => {
       expect(render('![a](<https://e.com/a b.png>)').querySelector('img')?.getAttribute('src')).toBe('https://e.com/a%20b.png');
     });
   });
+  describe('a relative URL is a link, resolved by the browser against the page (#35)', () => {
+    it.each([
+      ['a file name', '[a](guide.md)', '<p><a href="guide.md">a</a></p>'],
+      ['a path with a line anchor', '[a](src/index.ts#L42)', '<p><a href="src/index.ts#L42">a</a></p>'],
+      ['dot segments', '[a](./x) [b](../y)', '<p><a href="./x">a</a> <a href="../y">b</a></p>'],
+      ['an anchor', '[a](#intro)', '<p><a href="#intro">a</a></p>'],
+      ['a bare hash', '[a](#)', '<p><a href="#">a</a></p>'],
+      ['a query', '[a](?q=1)', '<p><a href="?q=1">a</a></p>'],
+      ['a colon after the first segment', '[a](./x:y)', '<p><a href="./x:y">a</a></p>'],
+      ['a reference definition', '[a]\n\n[a]: docs/setup.md', '<p><a href="docs/setup.md">a</a></p>'],
+      ['deliberate: a scheme that is not allowed is still text', '[a](x:y)', '<p>a</p>'],
+      ['deliberate: a protocol-relative URL is still text', '[a](//evil.com)', '<p>a</p>'],
+      [
+        'deliberate: a relative path whose first segment holds a colon, an ampersand, or a percent sign is text, so no decoding can make it a scheme',
+        '[a](javascript&colon;alert(1)) [b](javascript%3Aalert(1)) [c](a:b/c) [d](My%20Notes.md)',
+        '<p>a b c d</p>',
+      ],
+      [
+        'the same characters after the first segment are fine',
+        '[a](docs/My%20Notes.md?x=1&y=2)',
+        '<p><a href="docs/My%20Notes.md?x=1&amp;y=2">a</a></p>',
+      ],
+      ['deliberate: a leading backslash is still text', '[a](\\\\evil.com)', '<p>a</p>'],
+    ])('%s', (_, md, want) => {
+      expect(html(render(md))).toBe(want);
+    });
+
+    it('a relative image loads like a site path, also with an origin list', () => {
+      expect(render('![a](diagram.png)').querySelector('img')?.getAttribute('src')).toBe('diagram.png');
+      expect(
+        render('![a](diagram.png)', 'whole', { images: ['https://cdn.e.com'] })
+          .querySelector('img')
+          ?.getAttribute('src'),
+      ).toBe('diagram.png');
+    });
+
+    it('isInternalPath sees the relative path and can refuse it, and onLinkClick gets it', () => {
+      const paths = new Set<string>();
+      const root = render('[a](guide.md) [b](/ok)', 'whole', { isInternalPath: (p) => (paths.add(p), p.startsWith('/')) });
+      expect(html(root)).toBe('<p>a <a href="/ok">b</a></p>');
+      expect([...paths].sort()).toEqual(['/ok', 'guide.md']);
+      const clicks: string[] = [];
+      render('[a](src/x.ts#L1)', 'whole', { onLinkClick: (h) => (clicks.push(h), true) })
+        .querySelector('a')
+        ?.click();
+      expect(clicks).toEqual(['src/x.ts#L1']);
+    });
+  });
 });

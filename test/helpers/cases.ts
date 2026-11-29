@@ -158,6 +158,11 @@ export const XSS: [string, string][] = [
   ['backslash in host', '[x](https://a.com\\evil.com/) ![x](https://a.com\\evil.com/a.png)'],
   ['space or no-break space before the path', '[x](</ /evil.com>) [y](<https://a b.com/>) [z](</\u00a0/evil.com>)'],
   ['backslash scheme separator', '[x](https:\\\\evil.com) <https:\\\\evil.com>'],
+  [
+    'relative path decoded into a scheme',
+    '[x](javascript&colon;alert(1)) [y](javascript%3Aalert(1)) ![z](javascript&colon;alert(1)) [w](java&Tab;script:alert(1))',
+  ],
+  ['relative path tricks', '[x](.//evil.com) [y](./\\evil.com) [z](#javascript:alert(1)) [q](?javascript:alert(1))'],
 ];
 
 /** Realistic replies, one per feature area, for the chunk-split fuzz. */
@@ -210,4 +215,6 @@ export const CORPUS: string[] = [
   '[foo]: /url\n===\n[foo] after an equals line.\n\n[bar]: /b\n---\n[bar] after a rule.\n\n[baz]: /z\nA real heading\n==============\n\n> [q]: /q\n> ===\n> [q]\n\n- [i]: /i\n  ---\n  [i]\n',
   // Spaces and backslashes in URL paths (#36): percent-encoded in the path, refused before it.
   'The [Q3 report](<https://example.com/files/Q3 report.pdf>) and [a share](/share\\docs\\a.txt) are links, and so is <https://example.com?find=\\*>.\n\nThese stay text: [a](/\\evil.com), [b](<https://a b.com/>), and [c](https://a.com\\evil.com/x).\n\n[ref]: </a b/c d>\n\nA [ref] with spaces.\n',
+  // Relative links, as a coding agent writes them (#35).
+  'The parser lives in [inline.ts](src/inline.ts#L66), and its tests in [the syntax tests](./test/syntax.test.ts). See [Limits](#limits) below, or the [setup guide](../docs/setup.md?v=2).\n\n![Diagram](docs/flow.png)\n\nThese stay text: [one](javascript&colon;alert(1)), [two](//evil.com), and [three](x:y).\n',
 ];

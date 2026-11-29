@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- **This changes output:** a relative link or image, like `[setup](./install.md)` or `[top](#intro)`, now renders, and the browser resolves it against the page. To keep them as text, return false from `isInternalPath` for paths without a leading `/`.
+
 ### Fixed
 
 - The React, Vue, Svelte, and Solid wrappers now apply new `options` after mount: a changed setting renders the message again, and a new inline callback is used without one.

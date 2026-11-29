@@ -54,6 +54,8 @@ describe('every href and src comes from safeUrl()', () => {
       'https://e.com/bare',
       'www.e.com/w',
       'a@b.c',
+      'y',
+      'z',
     ]);
     expect(root.querySelectorAll('img').length).toBe(2);
   });

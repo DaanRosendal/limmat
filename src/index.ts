@@ -7,7 +7,7 @@ export interface Options {
   /** Called when a rendered link is clicked. It gets the link's href, percent-encoded as in the page. Return true if you handled it: limmat then calls preventDefault. If it throws, the error reaches window.onerror and the link behaves normally. */
   // biome-ignore lint/suspicious/noConfusingVoidType: a callback that returns nothing must type-check
   onLinkClick?: (href: string, event: MouseEvent) => boolean | void;
-  /** Site-relative paths ('/research/x/') become links only if this returns true. Default: every path is a link. A throw counts as false. It gets the raw path including any query and hash, and may be called more than once per link while the reply streams. Check the whole path, not just a prefix: '/research/../admin' starts with '/research/'. */
+  /** Site paths ('/research/x/') and relative ones ('guide.md', './x', '#intro') become links and images only if this returns true. Default: every path is a link. A throw counts as false. It gets the raw path including any query and hash, and may be called more than once per link while the reply streams. Check the whole path, not just a prefix: '/research/../admin' starts with '/research/'. */
   isInternalPath?: (path: string) => boolean;
   /** Protocols that may become links, with or without the colon and in any case. Default ['https', 'http', 'mailto', 'tel', 'irc', 'ircs', 'xmpp'], also for anything that is not an array. Everything else renders as plain text. A protocol you list is trusted, except javascript, data, and vbscript, which are always refused, so list file, blob, or intent only if your app needs them. */
   allowedProtocols?: string[];
@@ -20,8 +20,8 @@ export interface Options {
    */
   html?: boolean | string[];
   /**
-   * Images. Default true: `![alt](url)` becomes an <img> when the URL passes the same checks as a link, limited to http, https, and site paths.
-   * An array of origins ('https://cdn.example.com') loads only from those, and site paths still work. false, or an image that is refused, shows `Image not shown: alt` (see `labels.imageNotShown`) instead.
+   * Images. Default true: `![alt](url)` becomes an <img> when the URL passes the same checks as a link, limited to http, https, and paths.
+   * An array of origins ('https://cdn.example.com') loads only from those, and site and relative paths still work. false, or an image that is refused, shows `Image not shown: alt` (see `labels.imageNotShown`) instead.
    * An image loads as soon as it renders, with no click, so a hostile reply can use one to send data to a server it controls. If that matters, pass an origin list or false, or set a CSP img-src.
    */
   images?: boolean | string[];
@@ -175,11 +175,11 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
   };
   const imgProtocols = protocols.filter((p) => p === 'https:' || p === 'http:');
   const imgOrigins = Array.isArray(o.images) ? new Set(o.images.map((x) => originOf(`${x}`)).filter(Boolean)) : null;
-  // Same gate as links (so hostile schemes and look-alike separators are refused), narrowed to http(s) and site paths, then the optional origin list.
+  // Same gate as links (so hostile schemes and look-alike separators are refused), narrowed to http(s) and paths, then the optional origin list.
   const imageSrc = (href: string) => {
     if (o.images === false) return null;
     const s = safeUrl(href, imgProtocols, internal);
-    return s && (!imgOrigins || s[0] === '/' || imgOrigins.has(originOf(s))) ? s : null;
+    return s && (!imgOrigins || !/^https?:/i.test(s) || imgOrigins.has(originOf(s))) ? s : null;
   };
   const newTab = o.externalLinksNewTab !== false;
   const tags: ReadonlySet<string> = new Set(

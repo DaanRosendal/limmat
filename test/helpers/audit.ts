@@ -26,8 +26,9 @@ export function audit(root: Element): string[] {
     'referrerpolicy',
     'open',
   ];
-  const SAFE_HREF = /^(https?:\/\/[^/?#\s]|(?:mailto|tel|irc|ircs|xmpp):[^\s]|\/(?![/\\]))/i;
-  const SAFE_SRC = /^(https?:\/\/[^/?#\s]|\/(?![/\\]))/i;
+  // A relative path (`guide.md`, `#intro`) has no scheme and starts with neither a slash nor a backslash.
+  const SAFE_HREF = /^(https?:\/\/[^/?#\s]|(?:mailto|tel|irc|ircs|xmpp):[^\s]|\/(?![/\\])|(?![a-z][a-z0-9+.-]*:)[^/\\\s])/i;
+  const SAFE_SRC = /^(https?:\/\/[^/?#\s]|\/(?![/\\])|(?![a-z][a-z0-9+.-]*:)[^/\\\s])/i;
   const bad: string[] = [];
   for (const e of Array.from(root.querySelectorAll('*'))) {
     const tag = e.tagName;
@@ -45,6 +46,8 @@ export function audit(root: Element): string[] {
       if (a.name.startsWith('on')) bad.push(`handler ${a.name}`);
       if (a.name === 'href' && (tag !== 'A' || !SAFE_HREF.test(a.value))) bad.push(`href ${a.value}`);
       if (a.name === 'src' && (tag !== 'IMG' || !SAFE_SRC.test(a.value))) bad.push(`src ${a.value}`);
+      // Written percent-encoded, a URL holds no raw space or backslash.
+      if ((a.name === 'href' || a.name === 'src') && /[\s\\]/.test(a.value)) bad.push(`raw character in ${a.value}`);
       if (a.name === 'open' && (tag !== 'DETAILS' || a.value !== '')) bad.push(`open on ${tag}`);
       if (a.name === 'style' && !(['TH', 'TD'].includes(tag) && /^text-align: ?(left|center|right);?$/.test(a.value)))
         bad.push(`style ${a.value}`);

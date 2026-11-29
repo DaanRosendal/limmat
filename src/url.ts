@@ -6,7 +6,7 @@ const BAD = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u2000-\u200f\u2028-\u
 const LOOSE = /[ \xa0\\]/;
 
 /**
- * The part of a URL where LOOSE characters are refused: the first two characters of a site path, an http(s) URL up to the
+ * The part of a URL where LOOSE characters are refused: the first two characters of a path, an http(s) URL up to the
  * end of its host, and any other URL up to its query or fragment.
  */
 function head(raw: string, m: RegExpExecArray | null): string {
@@ -40,7 +40,8 @@ export function encodeUrl(u: string): string {
 }
 
 /**
- * The URL if it is an allowed absolute URL or an allowed site path, otherwise null (the caller renders plain text).
+ * The URL if it is an allowed absolute URL, or a site or relative path that `internal` allows, otherwise null (the caller
+ * renders plain text).
  * Also refused: control characters, soft hyphens, bidi controls, and other invisible or look-alike separators, and a space,
  * no-break space, or backslash before the path (see LOOSE).
  */
@@ -59,5 +60,11 @@ export function safeUrl(raw: string, allowed: string[], internal: (path: string)
     }
     return raw;
   }
-  return raw[0] === '/' && raw[1] !== '/' && internal(raw) ? raw : null;
+  // Anything else is a path: a site path (`/docs/x`) or a relative one (`guide.md`, `./x`, `#intro`, `?q=1`), which the
+  // browser resolves against the page, so it stays on the site. `//host` would leave it.
+  // A relative path whose first segment holds a `:`, `&`, or `%` is refused (RFC 3986 already forbids the colon there): an
+  // app that decodes the href, an entity or a %3A, could turn that segment into a scheme, as in `javascript&colon;alert(1)`.
+  // A deliberate difference: CommonMark keeps it.
+  if (raw[0] !== '/' && /[:&%]/.test(raw.split(/[/?#]/, 1)[0])) return null;
+  return raw.slice(0, 2) !== '//' && internal(raw) ? raw : null;
 }

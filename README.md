@@ -177,7 +177,7 @@ limmat follows [CommonMark](https://spec.commonmark.org/0.31.2/) and GFM for the
 | Footnotes (`[^1]`) | ✅&nbsp;Supported | Opt-in through `footnotes`. Notes stay where they are written instead of moving to the end. |
 | Citations (`[1]`) | ✅&nbsp;Supported | Opt-in through `citations`. limmat knows no URLs: `onCitationClick` reports which one was clicked. |
 | Lists | ⚠️&nbsp;Partial | Nesting works. A blank line makes an item loose, and earlier items stay tight. |
-| Links, reference links, and bare URLs | ⚠️&nbsp;Partial | http, https, mailto, tel, irc, and xmpp, and site paths. Titles are dropped. Unsafe URLs show as text. |
+| Links, reference links, and bare URLs | ⚠️&nbsp;Partial | http, https, mailto, tel, irc, and xmpp, and site and relative paths. Titles are dropped. Unsafe URLs show as text. |
 | Images | ⚠️&nbsp;Partial | On by default and loaded without a click, so limit them with `images`. No titles. |
 | Raw HTML | ⚠️&nbsp;Partial | Shown as text, except a few tags like `<kbd>` and `<sub>`. |
 | Emoji codes | ❌&nbsp;Not&nbsp;yet | Shown as text. |
@@ -201,7 +201,7 @@ Pass options as the second argument to `createRenderer`. All are optional, and t
 | `citations` | `false` | `[1]`, `[1, 2]`, and `[web:1]` become small buttons, for answers that cite sources by number. limmat knows no URLs: handle clicks with `onCitationClick`. |
 | `onLinkClick` | none | `(href, event) => boolean`. Return `true` to handle the click yourself. |
 | `onCitationClick` | none | `(id, event) => void`, called when a citation is clicked, with its id as written (`'1'` or `'web:1'`). |
-| `isInternalPath` | all paths | `(path) => boolean`. Decides which site paths like `/docs/x` become links. Check the whole path. |
+| `isInternalPath` | all paths | `(path) => boolean`. Decides which paths like `/docs/x` or `guide.md` become links. Check the whole path. |
 | `allowedProtocols` | `https`, `http`, `mailto`, and 4 more | Protocols that become links. The default also includes `tel`, `irc`, `ircs`, and `xmpp`. Others show as text. A protocol you list is trusted, except `javascript`, `data`, and `vbscript`, which are always refused. |
 | `externalLinksNewTab` | `true` | `false` opens links in the same tab. |
 | `classPrefix` | `'limmat'` | Prefix for generated classes: letters, digits, `_`, and `-`, starting with a letter or `_`. The bundled CSS only styles the default. |
@@ -226,7 +226,7 @@ createRenderer(el, {
 ## Safety
 
 - HTML: limmat never writes an HTML string into the page, so it works under a strict CSP and Trusted Types. Raw HTML shows as text, except a few attribute-free tags and collapsible `<details>`.
-- Links: only an allowed protocol (`allowedProtocols`) or a site path (`isInternalPath`) becomes a link (see [Options](#options)).
+- Links: only an allowed protocol (`allowedProtocols`) or a site or relative path (`isInternalPath`) becomes a link (see [Options](#options)).
 - Images: they load without a click, so a hostile reply can embed `![](https://evil.example/?x=...)`. The request reveals the reader's IP address and carries whatever the reply put in the URL. Pass `images: ['https://your-cdn.example']` or `images: false` to limit that.
 - Highlighter: the optional highlighter passes code to `@speed-highlight/core`, which builds HTML itself.
 - Math: the optional `renderMath` runs your math library, and limmat does not check what it builds. Keep KaTeX's `trust` off (`limmat/katex` does), and see [SECURITY.md](https://github.com/DaanRosendal/limmat/blob/master/SECURITY.md).

@@ -50,7 +50,7 @@
     "scope": "out"
   },
   "Link reference definitions": {
-    "pass": 21,
+    "pass": 24,
     "total": 27,
     "scope": "in"
   },
@@ -95,12 +95,12 @@
     "scope": "in"
   },
   "Links": {
-    "pass": 64,
+    "pass": 77,
     "total": 90,
     "scope": "in"
   },
   "Images": {
-    "pass": 17,
+    "pass": 22,
     "total": 22,
     "scope": "in"
   },

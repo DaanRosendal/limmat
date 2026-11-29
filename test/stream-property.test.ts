@@ -41,8 +41,9 @@ function spans(r: R, depth: number, inLink = false): string {
         () => wrap('*'),
         () => wrap('_'),
         () => wrap('~~'),
-        // A space or a backslash in a path is percent-encoded (#36).
-        () => `[${spans(r, depth + 1, true)}](${pick(r, ['https://example.com/p', '<https://example.com/a b>', '/a\\b'])})`,
+        // A space or a backslash in a path is percent-encoded (#36), and a relative path is a link (#35).
+        () =>
+          `[${spans(r, depth + 1, true)}](${pick(r, ['https://example.com/p', '<https://example.com/a b>', '/a\\b', 'guide.md', '../src/x.ts#L4', '#intro'])})`,
         () => `![${pick(r, WORDS)}](https://example.com/a.png)`,
         () => pick(r, ['<https://example.com/a>', 'https://example.com/a', 'www.example.com']),
         () => `${pick(r, WORDS)} ${pick(r, ['&amp;', '&#38;', '&#x26;', '&nbsp;'])} ${pick(r, WORDS)}`,
