@@ -8,77 +8,65 @@
 <link rel="stylesheet" href="/before/style.css">
 <link rel="stylesheet" href="/after/style.css">
 <style>
-  :root { color-scheme: light dark; --bg: #fbfaf8; --fg: #1d1d1f; --muted: #6b6b70; --card: #fff; --line: #e4e2dd; --accent: #2f6f4f; --before: #9a5b13; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #141416; --fg: #ececef; --muted: #9a9aa2; --card: #1c1c20; --line: #2c2c32; --accent: #6cc59a; --before: #e0a458; } }
+  :root { color-scheme: light dark; --bg: #fbfaf8; --fg: #1d1d1f; --muted: #6b6b70; --card: #fff; --line: #e4e2dd; --accent: #2f6f4f; --before: #9a5b13; --del: #f6d5d0; --ins: #cfeedd; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #141416; --fg: #ececef; --muted: #9a9aa2; --card: #1c1c20; --line: #2c2c32; --accent: #6cc59a; --before: #e0a458; --del: #5a2520; --ins: #1d4a33; } }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  header { max-width: 1240px; margin: 0 auto; padding: 32px 24px 8px; }
+  header, main { max-width: 1500px; margin: 0 auto; padding: 0 24px; }
+  header { padding-top: 28px; }
   h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
-  header p { margin: 0; color: var(--muted); max-width: 75ch; }
-  .bar { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
-  .bar .in { max-width: 1240px; margin: 0 auto; padding: 10px 24px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
-  button.primary { background: var(--accent); color: #fff; border-color: transparent; }
-  label { color: var(--muted); display: flex; gap: 8px; align-items: center; }
-  .progress { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
-  main { max-width: 1240px; margin: 0 auto; padding: 16px 24px 48px; }
-  main { max-width: 1600px; }
-  .cols { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
-  @media (max-width: 1100px) { .cols { grid-template-columns: 1fr 1fr; } .card.md { grid-column: 1 / -1; min-height: 0; } }
-  @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
-  .tag.md { color: var(--muted); }
-  pre.src { margin: 8px 0 0; font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+  header p { margin: 0 0 6px; color: var(--muted); max-width: 90ch; }
+  .refs { font-size: 13px; color: var(--muted); display: flex; gap: 18px; flex-wrap: wrap; margin: 6px 0 4px; }
+  .refs b.before { color: var(--before); } .refs b.after { color: var(--accent); }
+  .tools { display: flex; gap: 10px; align-items: center; margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+  button { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+  .case { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 20px 16px; margin: 18px 0; }
+  .head { display: flex; gap: 10px; align-items: baseline; }
+  .head h2 { font-size: 17px; margin: 0; }
+  .head button { margin-left: auto; }
+  .badge { font-size: 12px; padding: 1px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+  .badge.changed { color: var(--accent); border-color: var(--accent); }
+  .badge.same { color: var(--before); border-color: var(--before); }
+  .note { margin: 4px 0 10px; color: var(--muted); max-width: 100ch; }
+  .row { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .row.hdr { border-top: 0; padding: 0 0 2px; font-size: 12px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted); }
+  .row.hdr .b { color: var(--before); } .row.hdr .a { color: var(--accent); }
+  .row.frame.same { opacity: 0.45; }
+  .sub { font-size: 12px; color: var(--muted); margin: 10px 0 0; text-transform: uppercase; letter-spacing: 0.03em; font-weight: 600; }
+  .pane { min-width: 0; overflow-wrap: anywhere; }
+  .pane > :first-child { margin-top: 0; } .pane > :last-child { margin-bottom: 0; }
+  pre.src { margin: 0; font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
   pre.src .rest { opacity: 0.35; }
   pre.src .tab { position: relative; }
   pre.src .tab::before { content: '\2192'; position: absolute; left: 0; opacity: 0.6; }
   pre.src .nl::before { content: '\21b5'; opacity: 0.35; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px 22px 18px; min-height: 480px; overflow: hidden; }
-  .tag { display: flex; gap: 8px; align-items: baseline; margin: 14px 0 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
-  .tag.before { color: var(--before); } .tag.after { color: var(--accent); }
-  .tag span { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); overflow-wrap: anywhere; }
-  h2.section { font-size: 17px; margin: 36px 0 4px; }
-  p.lead { color: var(--muted); margin: 0 0 14px; max-width: 80ch; }
-  table.strip { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; table-layout: fixed; }
-  table.strip th, table.strip td { padding: 10px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-  table.strip tr:last-child td { border-bottom: 0; }
-  table.strip th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); font-weight: 600; }
-  table.strip th:first-child { width: 26%; }
-  table.strip td.typed { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); overflow-wrap: anywhere; white-space: pre-wrap; }
+  .diff { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .diff pre { margin: 4px 0 0; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+  .diff del { background: var(--del); color: var(--fg); text-decoration: line-through; }
+  .diff ins { background: var(--ins); color: var(--fg); text-decoration: none; }
 </style>
 </head>
 <body>
 <header>
   <h1 id="title"></h1>
   <p id="summary"></p>
+  <div class="refs"><span><b class="before">Before</b> <span id="before-label"></span></span><span><b class="after">After</b> <span id="after-label"></span></span></div>
+  <div class="tools"><button id="all">Replay all as a stream</button><label>Speed <input id="speed" type="range" min="1" max="12"></label><span>Links do not navigate here: hover one to see its href.</span></div>
 </header>
-<div class="bar"><div class="in">
-  <button class="primary" id="play">Replay</button>
-  <button id="pause">Pause</button>
-  <button id="step">Step</button>
-  <label>Speed <input id="speed" type="range" min="1" max="12"></label>
-  <span class="progress" id="progress"></span>
-</div></div>
-<main>
-  <div class="cols">
-    <section class="card md"><div class="tag md">Markdown <span>(dim: not streamed yet, → a tab)</span></div><pre class="src" id="src"></pre></section>
-    <section class="card"><div class="tag before">Before <span id="before-label"></span></div><div id="before"></div></section>
-    <section class="card"><div class="tag after">After <span id="after-label"></span></div><div id="after"></div></section>
-  </div>
-  <h2 class="section">Frame by frame</h2>
-  <p class="lead">The text cut at a few points, as a reader sees it mid-stream. Each cell is a fresh renderer given that prefix, with no <code>end()</code>, and the last row is the finished text.</p>
-  <table class="strip"><thead><tr><th>Typed so far</th><th>Before</th><th>After</th></tr></thead><tbody id="strip"></tbody></table>
-</main>
+<main id="cases"></main>
 <script type="application/json" id="config">__CONFIG__</script>
 <script type="module">
   const C = JSON.parse(document.getElementById('config').textContent);
   const $ = (id) => document.getElementById(id);
-  const fast = new URLSearchParams(location.search).has('fast');
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   $('title').textContent = C.title;
   $('summary').textContent = C.summary;
   $('before-label').textContent = C.before;
   $('after-label').textContent = C.after;
   $('speed').value = String(C.chunk);
   document.title = 'limmat: ' + C.title;
+  // A preview, not a browser: a click on a rendered link stays on the page.
+  $('cases').addEventListener('click', (e) => { if (e.target.closest && e.target.closest('a')) e.preventDefault(); }, true);
   const B = await import('/before/index.js');
   const A = await import('/after/index.js');
   let mathB = {}, mathA = {};
@@ -91,94 +79,120 @@
     mathB = { renderMath: (await import('/before/katex.js')).katexMath(katex) };
     mathA = { renderMath: (await import('/after/katex.js')).katexMath(katex) };
   }
-  const optsB = { ...C.options, ...mathB, throttleMs: 0, ...(C.beforePrefix ? { classPrefix: C.beforePrefix } : {}) };
-  const optsA = { ...C.options, ...mathA, throttleMs: 0 };
+  const optsFor = (c) => [
+    { ...C.options, ...c.options, ...mathB, throttleMs: 0, ...(C.beforePrefix ? { classPrefix: C.beforePrefix } : {}) },
+    { ...C.options, ...c.options, ...mathA, throttleMs: 0 },
+  ];
+  // The markdown with tabs and line ends drawn; from `dim` on it is dimmed (not streamed yet).
+  const raw = (pre, text, dim = text.length) => {
+    pre.replaceChildren();
+    const done = el('span'), rest = el('span', 'rest');
+    for (const [t, box] of [[text.slice(0, dim), done], [text.slice(dim), rest]]) for (const p of t.split(/(\t|\n)/)) if (p) box.append(el('span', p === '\t' ? 'tab' : p === '\n' ? 'nl' : '', p));
+    pre.append(done, rest);
+  };
+  const html = (box, before) => (before && C.beforePrefix ? box.innerHTML.split(C.beforePrefix).join('limmat') : box.innerHTML);
+  const render = (R, box, opts, text, end) => { box.replaceChildren(); const r = R.createRenderer(box, opts); r.write(text); if (end) r.end(); return r; };
 
-  const DOC = C.doc;
-  let rB, rA, i = 0, timer = 0;
-  const speed = () => (fast ? 40 : Number($('speed').value));
-  // The raw markdown, with tabs and line ends drawn, and the part not streamed yet dimmed.
-  const raw = (text) => {
-    const f = document.createDocumentFragment();
-    for (const part of text.split(/(\t|\n)/)) {
-      if (!part) continue;
-      const s = document.createElement('span');
-      if (part === '\t') s.className = 'tab';
-      if (part === '\n') s.className = 'nl';
-      s.textContent = part;
-      f.append(s);
+  // A token diff of the two outputs, so a change you cannot see (an href, a class) still shows.
+  const TOK = /<\/?[a-zA-Z][\w-]*|\s+[^\s=>]+(?:="[^"]*")?|\/?>|[^<\s]+|\s+|[\s\S]/g;
+  function diff(a, b) {
+    const x = a.match(TOK) ?? [], y = b.match(TOK) ?? [];
+    const m = x.length, n = y.length;
+    if (m * n > 4e6) return null;
+    const L = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
+    for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    const out = [];
+    const push = (k, t) => (out.length && out[out.length - 1][0] === k ? (out[out.length - 1][1] += t) : out.push([k, t]));
+    let i = 0, j = 0;
+    while (i < m && j < n) {
+      if (x[i] === y[j]) { push(0, x[i]); i++; j++; }
+      else if (L[i + 1][j] >= L[i][j + 1]) push(-1, x[i++]);
+      else push(1, y[j++]);
     }
-    return f;
-  };
-  const show = () => {
-    $('progress').textContent = i >= DOC.length ? 'done' : i + ' / ' + DOC.length + ' characters';
-    const rest = document.createElement('span');
-    rest.className = 'rest';
-    rest.append(raw(DOC.slice(i)));
-    $('src').replaceChildren(raw(DOC.slice(0, i)), rest);
-  };
-  function tick() {
-    if (i >= DOC.length) {
-      clearInterval(timer);
-      timer = 0;
-      rB.end();
-      rA.end();
-      show();
-      return;
-    }
-    const c = DOC.slice(i, i + speed());
-    i += c.length;
-    rB.write(c);
-    rA.write(c);
-    show();
+    while (i < m) push(-1, x[i++]);
+    while (j < n) push(1, y[j++]);
+    return out;
   }
-  function run() {
-    clearInterval(timer);
-    timer = setInterval(tick, fast ? 1 : 45);
-    $('pause').textContent = 'Pause';
-  }
-  function stop() {
-    clearInterval(timer);
-    timer = 0;
-    $('pause').textContent = 'Resume';
-  }
-  function start() {
-    clearInterval(timer);
-    rB?.destroy();
-    rA?.destroy();
-    rB = B.createRenderer($('before'), optsB);
-    rA = A.createRenderer($('after'), optsA);
-    i = 0;
-    show();
-    run();
-  }
-  $('play').onclick = start;
-  $('pause').onclick = () => (i >= DOC.length ? undefined : timer ? stop() : run());
-  $('step').onclick = () => {
-    stop();
-    tick();
-  };
 
-  const S = C.strip ?? DOC;
-  const cuts = (C.cuts ?? [1, 2, 3, 4, 5].map((n) => Math.round((S.length * n) / 6))).map((c) => (typeof c === 'number' ? S.slice(0, c) : c));
-  cuts.push(null);
-  for (const cut of cuts) {
-    const tr = document.createElement('tr');
-    const typed = document.createElement('td');
-    typed.className = 'typed';
-    const text = cut ?? S;
-    typed.textContent = cut === null ? '(finished, after end())' : (text.length > 120 ? '...' + text.slice(-120) : text);
-    const cb = document.createElement('td');
-    const ca = document.createElement('td');
-    tr.append(typed, cb, ca);
-    $('strip').append(tr);
-    for (const [R, cell, opts] of [[B, cb, optsB], [A, ca, optsA]]) {
-      const r = R.createRenderer(cell, opts);
-      r.write(text);
-      if (cut === null) r.end();
+  const report = [];
+  const cases = [];
+  for (const c of C.cases) {
+    const [oB, oA] = optsFor(c);
+    const sec = el('section', 'case');
+    const head = el('div', 'head');
+    const badge = el('span', 'badge');
+    const replay = el('button', '', 'Replay as a stream');
+    head.append(el('h2', '', c.title), badge, replay);
+    sec.append(head);
+    if (c.note) sec.append(el('p', 'note', c.note));
+    const hdr = el('div', 'row hdr');
+    hdr.append(el('div', '', 'Markdown'), el('div', 'b', 'Before'), el('div', 'a', 'After'));
+    const row = el('div', 'row');
+    const src = el('pre', 'src'), pb = el('div', 'pane'), pa = el('div', 'pane');
+    row.append(src, pb, pa);
+    sec.append(hdr, row);
+    raw(src, c.md);
+    render(B, pb, oB, c.md, true);
+    render(A, pa, oA, c.md, true);
+    const hb = html(pb, true), ha = html(pa, false);
+    const tb = pb.innerText, ta = pa.innerText;
+    const changed = hb !== ha;
+    badge.textContent = !changed ? 'no change' : tb === ta ? 'changed (not visible: see HTML)' : 'changed';
+    badge.classList.add(changed ? 'changed' : 'same');
+    const frames = [];
+    if (c.frames.length) {
+      sec.append(el('div', 'sub', 'While streaming (a prefix, no end())'));
+      for (const f of c.frames) {
+        const fr = el('div', 'row frame');
+        const fs = el('pre', 'src'), fb = el('div', 'pane'), fa = el('div', 'pane');
+        raw(fs, f);
+        render(B, fb, oB, f, false);
+        render(A, fa, oA, f, false);
+        const same = html(fb, true) === html(fa, false);
+        if (same) fr.classList.add('same');
+        frames.push({ changed: !same });
+        fr.append(fs, fb, fa);
+        sec.append(fr);
+      }
     }
+    if (changed) {
+      const d = diff(hb, ha);
+      const box = el('div', 'diff');
+      box.append(el('div', 'sub', 'HTML (red: only before, green: only after)'));
+      const pre = el('pre');
+      if (d) for (const [k, t] of d) pre.append(k === 0 ? document.createTextNode(t) : el(k < 0 ? 'del' : 'ins', '', t));
+      else pre.textContent = 'too long to diff';
+      box.append(pre);
+      sec.append(box);
+    }
+    $('cases').append(sec);
+    const entry = { title: c.title, changed, visible: changed && tb !== ta, frames };
+    report.push(entry);
+    // Streams the case into both panes, a few characters at a time, then end(): the result must match the render above.
+    const stream = (fast) => new Promise((done) => {
+      const rB = render(B, pb, oB, '', false), rA = render(A, pa, oA, '', false);
+      let i = 0;
+      const t = setInterval(() => {
+        const s = c.md.slice(i, i + (fast ? 40 : Number($('speed').value)));
+        i += s.length;
+        rB.write(s);
+        rA.write(s);
+        raw(src, c.md, i);
+        if (i >= c.md.length) {
+          clearInterval(t);
+          rB.end();
+          rA.end();
+          entry.streamMatches = html(pb, true) === hb && html(pa, false) === ha;
+          done();
+        }
+      }, fast ? 1 : 45);
+    });
+    replay.onclick = () => stream(false);
+    cases.push(stream);
   }
-  start();
+  $('all').onclick = async () => { for (const s of cases) await s(false); };
+  window.__check = async () => { for (const s of cases) await s(true); return report; };
+  document.body.dataset.ready = '1';
 </script>
 </body>
 </html>

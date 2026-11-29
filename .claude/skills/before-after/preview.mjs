@@ -29,7 +29,14 @@ const { values: a } = parseArgs({
 });
 if (!a.config) fail('--config <file.json> is required');
 const cfg = JSON.parse(readFileSync(a.config, 'utf8'));
-if (typeof cfg.doc !== 'string' || !cfg.doc) fail('config.doc must be the markdown text to stream');
+// One small case per change. A lone `doc` (the old shape) is one case.
+const cases = cfg.cases ?? (cfg.doc ? [{ title: cfg.title ?? '', md: cfg.doc, frames: cfg.cuts }] : null);
+if (!Array.isArray(cases) || !cases.length) fail('config.cases must be a list of { title, note, md, frames?, options? }');
+for (const c of cases) {
+  if (typeof c.md !== 'string' || !c.md) fail('every case needs md, the markdown to render');
+  // A frame is a prefix of md, given as the text itself or as a character offset.
+  c.frames = (c.frames ?? []).map((f) => (typeof f === 'number' ? c.md.slice(0, f) : f));
+}
 const out = resolve(a.out ?? mkdtempSync(join(tmpdir(), 'limmat-before-after-')));
 mkdirSync(out, { recursive: true });
 const req = createRequire(join(repo, 'package.json'));
@@ -71,9 +78,7 @@ if (cfg.math) {
 const data = {
   title: cfg.title ?? 'Before and after',
   summary: cfg.summary ?? '',
-  doc: cfg.doc,
-  strip: cfg.strip ?? null,
-  cuts: cfg.cuts ?? null,
+  cases: cases.map((c) => ({ title: c.title ?? '', note: c.note ?? '', md: c.md, frames: c.frames, options: c.options ?? {} })),
   options: cfg.options ?? {},
   math: !!cfg.math,
   chunk: cfg.chunk ?? 3,
@@ -109,7 +114,9 @@ const listen = (port, tries) =>
 const port = await listen(Number(a.port), 20);
 const url = 'http://127.0.0.1:' + port + '/';
 
-// --check streams the page at full speed in headless Chromium and prints one JSON line, so nobody has to look at a screenshot.
+// --check renders the page in headless Chromium, streams every case at full speed, and prints one JSON line, so nobody has
+// to look at a screenshot. Per case: changed (the HTML differs), visible (the text differs too), streamMatches (streaming
+// it gave the same HTML as one write), and frames (which mid-stream prefixes differ).
 if (a.check) {
   const { chromium } = req('playwright');
   const browser = await chromium.launch();
@@ -117,18 +124,10 @@ if (a.check) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  await page.goto(url + '?fast=1');
-  await page
-    .waitForFunction(() => document.getElementById('progress').textContent === 'done', null, { timeout: 60000 })
-    .catch(() => errors.push('stream did not finish'));
-  const count = (sel) => page.locator(sel).count();
-  const result = {
-    errors,
-    before: { elements: await count('#before *'), katex: await count('#before .katex') },
-    after: { elements: await count('#after *'), katex: await count('#after .katex') },
-    sameText: (await page.locator('#before').innerText()) === (await page.locator('#after').innerText()),
-    screenshot: join(out, 'check.png'),
-  };
+  await page.goto(url);
+  await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 60000 }).catch(() => errors.push('page did not load'));
+  const cases = await page.evaluate(() => window.__check?.()).catch((e) => (errors.push(String(e)), []));
+  const result = { errors, cases, screenshot: join(out, 'check.png') };
   await page.screenshot({ path: result.screenshot, fullPage: true });
   await browser.close();
   console.log('check ' + JSON.stringify(result));
