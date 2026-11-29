@@ -123,7 +123,7 @@ export function parseDefs(t: string, spec: boolean, gl = Infinity): { defs: [str
     let dest: string;
     if (t[k] === '<') {
       let e = k + 1;
-      while (e < n && t[e] !== '>' && t[e] !== '\n' && t[e] !== '<') e += t[e] === '\\' ? 2 : 1;
+      while (e < n && t[e] !== '>' && t[e] !== '\n' && t[e] !== '<') e += t[e] === '\\' && t[e + 1] !== '\n' ? 2 : 1;
       if (e >= n) return out(true);
       if (t[e] !== '>') return out(false);
       dest = t.slice(k + 1, e);
@@ -213,7 +213,8 @@ function parseDest(s: string, j: number, w: { n: number }): { end: number; href:
   let dest: string;
   if (s[j] === '<') {
     let k = j + 1;
-    while (k < n && s[k] !== '>' && s[k] !== '\n' && s[k] !== '<' && k - j < MAXDEST) k++;
+    // A backslash escapes the next character (an escaped > does not close it), but never a line ending.
+    while (k < n && s[k] !== '>' && s[k] !== '\n' && s[k] !== '<' && k - j < MAXDEST) k += s[k] === '\\' && s[k + 1] !== '\n' ? 2 : 1;
     w.n -= k - j;
     if (k >= n) return 'p';
     if (s[k] !== '>') return null;
@@ -738,7 +739,7 @@ export function parseInline(s: string, spec: boolean, tags: ReadonlySet<string> 
         out.length = bi;
         let md = 0;
         for (const z of kids) md = Math.max(md, z.d ?? 0);
-        const tl = rl === 'p' ? '' : s.slice(i, rl.end);
+        const tl = rl === 'p' ? '' : decodeDest(s.slice(i, rl.end)); // shown if the label is never defined
         if (md >= MAXDEPTH) out.push({ k: 't', s: open.img ? '![' : '[' }, ...kids, { k: 't', s: tl });
         else {
           out.push({ k: 'l', href: '', img: open.img, kids, d: md + 1, ref: rl === 'p' ? '' : normLabel(lab), tl });

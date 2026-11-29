@@ -1231,4 +1231,16 @@ describe('CommonMark conformance fixes (#37)', () => {
       expect(html(render(md))).toBe(want);
     });
   });
+
+  describe('small link parser fixes (#33)', () => {
+    it.each([
+      ['an escaped > does not close a pointy destination', '[link](<foo\\>)', '<p>[link](&lt;foo&gt;)</p>'],
+      ['an escaped > inside a closed pointy destination', '[a](</u\\>x>)', '<p><a href="/u%3Ex">a</a></p>'],
+      ['an undefined full reference shows its escapes resolved', '[bar][foo\\!]\n\n[foo!]: /url', '<p>[bar][foo!]</p>'],
+      ['a backslash before a line ending does not hide it in a pointy destination', '[a](<b\\\nc>)', '<p>[a](&lt;b<br>c&gt;)</p>'],
+      ['nor in a definition', '[a]: <b\\\nc>\n\n[a]', '<p>[a]: &lt;b<br>c&gt;</p><p>[a]</p>'],
+    ])('%s', (_, md, want) => {
+      expect(html(render(md))).toBe(want);
+    });
+  });
 });

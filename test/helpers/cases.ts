@@ -201,4 +201,6 @@ export const CORPUS: string[] = [
   'See [Zürich](https://x.com/Zürich), [a path](/φου "t"), <https://x.com/?s=][r]>, <https://x.com/a`b>, [pct](/a%20b%zz), and [v6](http://[::1]:8080/x[1]).\n\n![bild](https://e.com/ü.png) and [ref]\n\n[ref]: /ü\n',
   // Shortcut references with emphasis inside (#32), defined at the end, and some whose emphasis reaches outside.
   'See [*the guide* here] and [[**bold** ref]], ![*an* image], *a [*b*] c*, *x [a*b] and [**a*] or [*undefined* one].\n\n- a [*listed* ref]\n\n[*the guide* here]: /guide\n[**bold** ref]: https://example.com/b\n[*an* image]: https://example.com/a.png\n[*b*]: /b\n[a*b]: /ab\n[**a*]: /x\n[*listed* ref]: /l\n',
+  // Escapes in link destinations and references (#33).
+  'An [escaped](<foo\\>) close, a [closed](</u\\>x>) one, [bar][foo\\!] with no definition, and [a](<b\\\nc>) over a line.\n\n[def]: <d\\>e>\n\n[def]\n',
 ];
