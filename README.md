@@ -133,7 +133,7 @@ export class MessageComponent implements OnDestroy {
 | Runtime dependencies | ✅ 0 | ✅ 0 | ❌ 108 | ❌ 45 | ❌ 34 | ⚠️ 2 | ❌ 60 | ✅ 0 |
 | Safe by default | ✅ | ❌ | ✅ | ✅ | ⚠️ | ✅ | ✅ | ❌ |
 | No raw markers while streaming | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| CommonMark examples passed | ✅ 85% | ❌ 30% | ✅ 82% | ⚠️ 67% | ✅ 92% | ⚠️ 60% | ✅ 90% | ✅ 99% |
+| CommonMark examples passed | ✅ 86% | ❌ 30% | ✅ 82% | ⚠️ 67% | ✅ 92% | ⚠️ 60% | ✅ 90% | ✅ 99% |
 | Size (gzip) | 18.9 kB | 3.3 kB | 169.3 kB | 372.5 kB | 76.6 kB | 7.4 kB | 36.9 kB | 16.8 kB |
 | Last release | Nov&nbsp;2026 | **May&nbsp;2025** | Nov&nbsp;2026 | Nov&nbsp;2026 | Nov&nbsp;2026 | Nov&nbsp;2026 | **Mar&nbsp;2025** | Nov&nbsp;2026 |
 
