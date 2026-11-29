@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-29
+
 ### Added
 
 - `footnotes: true` turns `[^1]` into a numbered link and `[^1]: text` into a note with a link back, numbered in the order they are referenced, as on GitHub. Notes stay where the model wrote them.
@@ -117,7 +119,10 @@ All notable changes to this project are documented here. The format follows [Kee
 - `createRenderer` empties its container, so a remount (React StrictMode) does not duplicate a finished message.
 - Tables are wrapped in a labelled `role="group"`.
 
-[Unreleased]: https://github.com/DaanRosendal/limmat/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/DaanRosendal/limmat/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/DaanRosendal/limmat/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/DaanRosendal/limmat/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/DaanRosendal/limmat/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/DaanRosendal/limmat/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/DaanRosendal/limmat/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/DaanRosendal/limmat/compare/v0.1.0...v0.1.1
