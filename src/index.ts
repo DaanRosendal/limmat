@@ -1184,7 +1184,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
           timers.delete(id);
           t.textContent = label.copy;
           if (status) status.textContent = '';
-        }, 2000); // the Copied label shows for 2 seconds
+        }, 2000);
         timers.add(id);
       });
     }

@@ -11,7 +11,7 @@ export type Inline =
   | { k: 'c'; s: string } // inline code
   | { k: 'br' }
   | { k: 'e'; tag: 'em' | 'strong' | 'del' | (typeof HTML_TAGS)[number]; kids: Inline[] }
-  | { k: 'l'; href: string; title?: string; img: boolean; kids: Inline[]; ref?: string; sc?: true; tl?: string } // link, or image (img: rendered as its alt text). `ref`: a reference link's label, normalized, whose destination is looked up when it renders (`sc`: a shortcut `[label]`, `tl`: the raw `][label]` after the text)
+  | { k: 'l'; href: string; title?: string; img: boolean; kids: Inline[]; ref?: string; sc?: true; tl?: string } // link, or image (img: `kids` are its alt text). `ref`: a reference link's label, normalized, whose destination is looked up when it renders (`sc`: a shortcut `[label]`, `tl`: the raw `][label]` after the text)
   | { k: 'a'; s: string; href: string; ang?: true } // autolink, the text is the URL or email (`ang`: written in angle brackets)
   | { k: 'f'; s: string } // footnote reference, `s` is its label
   | { k: 'r'; s: string; raw: string } // citation: its id ('1', 'web:1'), and on the first of a group the text it was written as
@@ -63,7 +63,7 @@ const AUTO = /<([A-Za-z][A-Za-z0-9+.-]*:[^\s<>]*|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)>/
 const PARTIAL_AUTO = /<(?:[A-Za-z][\w.+-]*:[^\s<>]*|[\w.+-]+@[\w.-]*)$/y;
 const URLRE = /(?:https?:\/\/|www\.)[^\s<\]]+/iy;
 const DOMAIN = /[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/y;
-// A numeric reference (1 to 7 digits, or x and 1 to 6 hex digits) or one of six names. The full HTML name table is too big to ship.
+// A numeric reference (1 to 7 digits, or x and 1 to 6 hex digits) or one of six names.
 const ENT = /&(?:#([0-9]{1,7})|#[xX]([0-9a-fA-F]{1,6})|(amp|lt|gt|quot|apos|nbsp));/y;
 // Only these six names decode (a deliberate difference): the full HTML5 table costs several kB, and a model writes the
 // character itself. Numeric references always decode.
@@ -322,7 +322,6 @@ function pairTags(t: N[], spec: boolean): N[] {
   return out.map((z) => (z.k === 'g' ? text(z) : z));
 }
 
-/** Resolve emphasis among tokens (delimiter stack, linear). Returns final nodes. */
 /** True if every emphasis marker in `t` pairs inside `t`. It resolves copies, since resolve() uses up the runs it pairs. */
 function pairsInside(t: N[]): boolean {
   let want = 0;
@@ -343,6 +342,7 @@ function pairsInside(t: N[]): boolean {
   );
 }
 
+/** Resolve emphasis among tokens (delimiter stack, linear). Returns final nodes. */
 function resolve(t: N[], spec: boolean): N[] {
   t = pairTags(t, spec);
   if (!t.some((x) => x.k === 'd')) return merge(t);

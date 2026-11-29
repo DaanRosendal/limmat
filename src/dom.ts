@@ -137,7 +137,7 @@ export class El {
     for (let p: El | null = n as El; p; p = p.parentElement) if (p === this) return true;
     return false;
   }
-  // A tag name is the only selector the renderer uses while it builds.
+  // Only a tag name is supported. The renderer also queries `span, div`, but only with `renderMath`, which renderToString turns off.
   querySelectorAll(tag: string): El[] {
     const out: El[] = [];
     for (const k of this.kids)
@@ -147,7 +147,6 @@ export class El {
       }
     return out;
   }
-  /** The element as HTML. */
   html(): string {
     const a = [...this.attrs].map(([k, v]) => ` ${k}="${attr(v)}"`).join('');
     return VOID.has(this.localName) ? `<${this.localName}${a}>` : `<${this.localName}${a}>${this.inner()}</${this.localName}>`;

@@ -43,9 +43,9 @@ const DASH = new RegExp(`[${String.fromCharCode(0x2013)}${String.fromCharCode(0x
 const PLACEHOLDER_WORD = /\b(TODO|TBD|FIXME|UNVERIFIED|XXX|PLACEHOLDER)\b/i;
 const PLACEHOLDER_CELL = new Set(['?', '-', '--', '...', 'n/a']);
 const SAFE_TEXT = /^[A-Za-z0-9 ,.:()+/`'_-]+$/;
-// Printable ASCII only. Free text from results.json is escaped by esc() before it reaches the README.
 // Probes that measure something no outside source defines. The footnote says that limmat's author wrote the probes.
 const OWN_METHOD = new Set(['p6-markers']);
+// Printable ASCII only. Free text from results.json is escaped by esc() before it reaches the README.
 const FREE_TEXT = /^[\x20-\x7E]+$/;
 const SEMVER = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 const ENV_VERSION = /^v?\d+(\.\d+){1,3}$/;
@@ -77,7 +77,6 @@ export function validate(results, data, probes) {
   const p = [];
   const bad = (msg) => p.push(msg);
 
-  // docs/compare.json
   if (data?.schema !== 1) bad('compare.json: schema must be 1');
   else {
     if (!Array.isArray(data.order) || !data.order.length || !data.order.every((id) => typeof id === 'string' && ID.test(id)))
@@ -106,7 +105,6 @@ export function validate(results, data, probes) {
       bad('compare.json: footer.metrics must be a list of non-empty strings');
   }
 
-  // results.json
   const r = results;
   if (r?.schema !== 1) {
     bad('results.json: schema must be 1');

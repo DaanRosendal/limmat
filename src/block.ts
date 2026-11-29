@@ -22,7 +22,7 @@ export type Unit = Span &
     | { k: 'm'; closed: boolean; op: string } // display math from an opener line (`$$`, `\\[`, or a `\\begin{env}` line) to a line that ends with the closer (`$$`, `\\]`, or `\\end{env}`); the opener may be followed by tex
   );
 
-// `[^\n]` instead of `.`: a dot stops at \r, \u2028 and \u2029, which made some of these regexes backtrack badly.
+// `[^\n]` instead of `.`: a dot stops at \r, \u2028 and \u2029, which can make some of these regexes backtrack badly.
 const ATXRE = /^ {0,3}(#{1,6})(?:[ \t]([^\n]*))?$/;
 export const LI = /^( *)([-*+]|\d{1,9}[.)])(?:([ \t]+)([^\n]*)|$)/;
 const FENCE = /^( {0,3})(`{3,}|~{3,})([^\n]*)$/;
@@ -497,7 +497,7 @@ export const sameList = (u: Unit, v: Unit) => u.k === 'li' && v.k === 'li' && u.
  * `det` is 0 when details blocks are off, 1 while the text can still grow, and 2 once it is settled. `dh` means the
  * last line is still arriving, so a tag that could still become a details opener, closer, or summary is held back.
  * `lz[k]` says line k is a lazy line: it came without the prefix of its quote or list item, so it continues a paragraph and
- * cannot be a delimiter row. `mt` turns on syntax: 1 is math, 2 is footnote definitions.
+ * cannot be a delimiter row. `mt` is a bit set that turns on syntax: 1 is math, 2 is footnote definitions.
  */
 export function scan(
   L: string[],
