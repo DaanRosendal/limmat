@@ -6,7 +6,10 @@ export interface LimmatParams {
   text: string;
   /** Set once the message is complete: unfinished constructs become literal text and code blocks are highlighted. */
   done?: boolean;
-  /** Renderer options, read when the action starts. */
+  /**
+   * Renderer options. A new function takes effect at once, and a change to any other option renders the message again with it.
+   * Code and formulas on the page keep the old `highlight` and `renderMath`: wrap the element in `{#key}` to draw them again.
+   */
   options?: Options;
 }
 
@@ -23,7 +26,10 @@ export function limmat(node: HTMLElement, params: LimmatParams) {
   const f = follow(node, params.options);
   f.set(params.text, params.done);
   return {
-    update: (p: LimmatParams) => f.set(p.text, p.done),
+    update: (p: LimmatParams) => {
+      f.update(p.options);
+      f.set(p.text, p.done);
+    },
     destroy: () => f.destroy(),
   };
 }

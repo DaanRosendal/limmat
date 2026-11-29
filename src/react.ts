@@ -7,7 +7,10 @@ export interface MarkdownProps {
   text: string;
   /** Set once the message is complete: unfinished constructs become literal text and code blocks are highlighted. */
   done?: boolean;
-  /** Renderer options. They are read when the component mounts, so change `key` to apply new ones. */
+  /**
+   * Renderer options. A new function takes effect at once, and a change to any other option renders the message again with it.
+   * Code and formulas on the page keep the old `highlight` and `renderMath`: change `key` to draw them again.
+   */
   options?: Options;
   className?: string;
 }
@@ -32,6 +35,9 @@ export function Markdown({ text, done, options, className }: MarkdownProps): Rea
       f.current = null;
     };
   }, []);
+  useEffect(() => {
+    f.current?.update(options);
+  }, [options]);
   useEffect(() => {
     f.current?.set(text, done);
   }, [text, done]);

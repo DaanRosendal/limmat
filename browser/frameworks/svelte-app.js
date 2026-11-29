@@ -12,6 +12,10 @@ window.app = {
     c.bump();
     flushSync();
   },
+  cite: (on) => {
+    c.setCite(on);
+    flushSync();
+  },
   unmount: () => unmount(c),
 };
 window.ready = true;

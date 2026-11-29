@@ -7,7 +7,10 @@ export interface MarkdownProps {
   text: string;
   /** Set once the message is complete: unfinished constructs become literal text and code blocks are highlighted. */
   done?: boolean;
-  /** Renderer options, read when the component first renders. */
+  /**
+   * Renderer options. A new function takes effect at once, and a change to any other option renders the message again with it.
+   * Code and formulas on the page keep the old `highlight` and `renderMath`: mount the component again to draw them again.
+   */
   options?: Options;
   class?: string;
 }
@@ -30,7 +33,8 @@ export function Markdown(props: MarkdownProps): HTMLDivElement | null {
   const box = document.createElement('div');
   let f: ReturnType<typeof follow> | undefined;
   const show = (text: string, done: boolean | undefined, cls: string | undefined, options: Options | undefined) => {
-    f ??= follow(box, options);
+    if (f) f.update(options);
+    else f = follow(box, options);
     box.className = cls ?? '';
     f.set(text, done);
   };

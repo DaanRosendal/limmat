@@ -147,6 +147,31 @@ for (const { name } of kinds) {
       expect(problems).toEqual([]);
     });
 
+    test('options: a new inline callback on every render keeps the message and is the one called, and a new setting renders it again', async ({
+      page,
+    }) => {
+      const problems = await open(page, name);
+      const md = 'see [1] and [a link](https://example.com)\n\nmore *text';
+      await page.evaluate(async (t) => (window as any).app.set(t), md);
+      await expect(page.locator('.msg em')).toHaveText('text');
+      const kept = await page.evaluate(async () => {
+        const p = document.querySelector('.msg p');
+        const a = (window as any).app;
+        for (let i = 0; i < 2; i++) await a.bump();
+        return document.querySelector('.msg p') === p;
+      });
+      expect(kept).toBe(true);
+      await page.locator('.msg a').click();
+      expect(await page.evaluate(() => (window as any).clicks)).toEqual([2]);
+      await expect(page.locator('.msg .limmat-cite')).toHaveCount(0);
+      await page.evaluate(async () => (window as any).app.cite(true));
+      await expect(page.locator('.msg .limmat-cite button')).toHaveText('1');
+      await page.evaluate(async (t) => (window as any).app.set(t, true), `${md}* [2]`);
+      await expect(page.locator('.msg .limmat-cite')).toHaveCount(2);
+      await expect(page.locator('.msg em')).toHaveText('text');
+      expect(problems).toEqual([]);
+    });
+
     test('a new message replaces the old one, and the next one grows from it', async ({ page }) => {
       const problems = await open(page, name);
       await page.evaluate(async () => (window as any).app.set('# One\n\nfirst message', true));

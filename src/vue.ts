@@ -4,8 +4,8 @@ import type { Options } from './index.js';
 
 /**
  * Streaming markdown as a Vue component. It renders one `<div>` that limmat owns, so Vue never patches its children, and a
- * `class` on the component lands on that div. The `options` prop is read when the component mounts. On the server it renders
- * an empty `<div>` (use `renderToString` from `limmat/server` there).
+ * `class` on the component lands on that div. On the server it renders an empty `<div>` (use `renderToString` from
+ * `limmat/server` there).
  * @example
  * import { Markdown } from 'limmat/vue';
  * <Markdown :text="message.text" :done="message.done" />
@@ -17,7 +17,10 @@ export const Markdown = defineComponent({
     text: { type: String, required: true },
     /** Set once the message is complete: unfinished constructs become literal text and code blocks are highlighted. */
     done: { type: Boolean, default: false },
-    /** Renderer options, read when the component mounts. */
+    /**
+     * Renderer options. A new function takes effect at once, and a change to any other option renders the message again with it.
+     * Code and formulas on the page keep the old `highlight` and `renderMath`: change `key` to draw them again.
+     */
     options: { type: Object as PropType<Options>, default: undefined },
   },
   setup(props) {
@@ -27,6 +30,11 @@ export const Markdown = defineComponent({
       f = follow(box.value as HTMLElement, props.options);
       f.set(props.text, props.done);
     });
+    watch(
+      () => props.options,
+      (o) => f?.update(o),
+      { deep: true },
+    );
     watch(
       () => [props.text, props.done] as const,
       ([text, done]) => f?.set(text, done),

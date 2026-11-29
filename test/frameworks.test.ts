@@ -5,6 +5,7 @@ import { act, createElement, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp, defineComponent, h, nextTick, reactive } from 'vue';
+import type { Options } from '../src/index';
 import { Markdown as ReactMarkdown } from '../src/react';
 import { limmat } from '../src/svelte';
 import { Markdown as VueMarkdown } from '../src/vue';
@@ -17,14 +18,16 @@ const DOC = '# Title\n\nSome **bold** and `code` and [a link](https://example.co
 const prefixes = (s: string, step: number) => Array.from({ length: Math.ceil(s.length / step) }, (_, i) => s.slice(0, (i + 1) * step));
 
 /** What every wrapper is driven through: mount, set the props, read the box, unmount. */
+type Props = { text: string; done?: boolean; options?: Options };
 interface Harness {
   box: HTMLElement;
-  set(p: { text: string; done?: boolean }): Promise<void> | void;
+  /** New props. `options`, when given, replaces the options, and each render passes them as a new object, as inline JSX does. */
+  set(p: Props): Promise<void> | void;
   unmount(): Promise<void> | void;
 }
 interface Kind {
   name: string;
-  mount(p: { text: string; done?: boolean }, options?: object): Promise<Harness>;
+  mount(p: Props, options?: Options): Promise<Harness>;
 }
 
 const cleanups: (() => void)[] = [];
@@ -43,8 +46,10 @@ const react = (strict: boolean): Kind => ({
   async mount(p, options) {
     const el = host();
     const root = createRoot(el);
-    const view = (q: { text: string; done?: boolean }) => {
-      const md = createElement(ReactMarkdown, { ...q, options: { throttleMs: 0, ...options }, className: 'msg' });
+    let o = options;
+    const view = ({ options: next = o, ...q }: Props) => {
+      o = next;
+      const md = createElement(ReactMarkdown, { ...q, options: { throttleMs: 0, ...o }, className: 'msg' });
       return strict ? createElement(StrictMode, null, md) : md;
     };
     await act(async () => root.render(view(p)));
@@ -60,8 +65,10 @@ const vue: Kind = {
   name: 'vue',
   async mount(p, options) {
     const el = host();
-    const props = reactive({ ...p });
-    const app = createApp({ render: () => h(VueMarkdown, { ...props, options: { throttleMs: 0, ...options }, class: 'msg' }) });
+    const props = reactive({ options, ...p });
+    const app = createApp({
+      render: () => h(VueMarkdown, { text: props.text, done: props.done, options: { throttleMs: 0, ...props.options }, class: 'msg' }),
+    });
     app.mount(el);
     await nextTick();
     return {
@@ -84,11 +91,11 @@ const svelte: Kind = {
   name: 'svelte',
   async mount(p, options) {
     const box = host();
-    const o = { throttleMs: 0, ...options };
-    const a = limmat(box, { ...p, options: o });
+    let o = options;
+    const a = limmat(box, { ...p, options: { throttleMs: 0, ...o } });
     return {
       box,
-      set: (q) => a.update({ ...q, options: o }),
+      set: ({ options: next = o, ...q }) => a.update({ ...q, options: { throttleMs: 0, ...(o = next) } }),
       unmount: () => a.destroy(),
     };
   },
@@ -192,6 +199,81 @@ describe.each(kinds)('$name wrapper', (kind) => {
     expect(box(m).querySelectorAll('.limmat-math').length).toBe(1);
   });
 
+  it('a changed option renders the message again with it, and the text keeps growing', async () => {
+    const md = 'see [1] and *more';
+    const m = await kind.mount({ text: md });
+    expect(box(m).querySelector('.limmat-cite')).toBeNull();
+    await m.set({ text: md, options: { citations: true } });
+    expect(box(m).innerHTML).toBe(renderOpen(md, { citations: true }).innerHTML);
+    await m.set({ text: `${md}* [2]` });
+    expect(box(m).innerHTML).toBe(renderOpen(`${md}* [2]`, { citations: true }).innerHTML);
+    await m.set({ text: `${md}* [2]`, done: true });
+    expect(box(m).innerHTML).toBe(render(`${md}* [2]`, 'whole', { citations: true }).innerHTML);
+  });
+
+  it('a changed option after done renders the finished message again', async () => {
+    const md = 'a [1] and **b';
+    const m = await kind.mount({ text: md, done: true });
+    await m.set({ text: md, done: true, options: { citations: true, labels: { citation: 'Source' } } });
+    expect(box(m).innerHTML).toBe(render(md, 'whole', { citations: true, labels: { citation: 'Source' } }).innerHTML);
+    expect(box(m).textContent).toContain('**b');
+  });
+
+  it('new callbacks and an equal options object on every render keep the DOM, and the latest callback is called', async () => {
+    const calls: string[] = [];
+    const onLinkClick = (name: string) => () => {
+      calls.push(name);
+      return true;
+    };
+    const md = 'a [link](https://example.com) and **b';
+    const m = await kind.mount({ text: md }, { onLinkClick: onLinkClick('first'), labels: { copy: 'C' }, html: ['b'] });
+    const p = box(m).querySelector('p');
+    await m.set({ text: md, options: { onLinkClick: onLinkClick('second'), labels: { copy: 'C' }, html: ['b'] } });
+    expect(box(m).querySelector('p')).toBe(p);
+    box(m).querySelector('a')?.click();
+    expect(calls).toEqual(['second']);
+  });
+
+  it('adding or removing a function option renders the message again', async () => {
+    const renderMath = (el: HTMLElement, tex: string) => {
+      el.textContent = `I[${tex}]`;
+    };
+    const m = await kind.mount({ text: 'a $x$ b' });
+    expect(box(m).querySelector('.limmat-math')).toBeNull();
+    await m.set({ text: 'a $x$ b', options: { renderMath } });
+    expect(box(m).querySelector('.limmat-math')?.textContent).toBe('I[x]');
+    await m.set({ text: 'a $x$ b', options: {} });
+    expect(box(m).innerHTML).toBe(renderOpen('a $x$ b').innerHTML);
+  });
+
+  it('a change to one label renders the message again with it', async () => {
+    const md = '```js\nx\n```';
+    const m = await kind.mount({ text: md, done: true }, { labels: { copy: 'Copy' } });
+    await m.set({ text: md, done: true, options: { labels: { copy: 'Kopieer' } } });
+    expect(box(m).innerHTML).toBe(render(md, 'whole', { labels: { copy: 'Kopieer' } }).innerHTML);
+  });
+
+  it('the latest onCitationClick is the one called', async () => {
+    const calls: string[] = [];
+    const onCitationClick = (name: string) => (id: string) => {
+      calls.push(`${name} ${id}`);
+    };
+    const m = await kind.mount({ text: 'see [2]' }, { citations: true, onCitationClick: onCitationClick('first') });
+    await m.set({ text: 'see [2]', options: { citations: true, onCitationClick: onCitationClick('second') } });
+    box(m).querySelector<HTMLElement>('.limmat-cite button')?.click();
+    expect(calls).toEqual(['second 2']);
+  });
+
+  it('an option change while a throttled render is pending shows the whole text at once, and the old timer writes nothing', async () => {
+    const m = await kind.mount({ text: 'a **b' }, { throttleMs: 40 });
+    await m.set({ text: 'a **b** [1] and more' });
+    await m.set({ text: 'a **b** [1] and more', options: { throttleMs: 40, citations: true } });
+    const want = renderOpen('a **b** [1] and more', { citations: true }).innerHTML;
+    expect(box(m).innerHTML).toBe(want);
+    await new Promise((r) => setTimeout(r, 80));
+    expect(box(m).innerHTML).toBe(want);
+  });
+
   it('is safe: hostile markdown stays inert', async () => {
     const md = '[x](javascript:alert(1)) <img src=x onerror=alert(1)> <script>alert(1)</script>';
     const m = await kind.mount({ text: md, done: true });
@@ -262,6 +344,21 @@ describe('vue specifics', () => {
       await nextTick();
       expect(el.querySelector('div')?.innerHTML).toBe(renderOpen(text).innerHTML);
     }
+  });
+});
+
+describe('vue specifics: options', () => {
+  it('a reactive options object changed in place renders the message again with it', async () => {
+    const el = host();
+    const opts = reactive<Options>({ throttleMs: 0, citations: false });
+    const app = createApp({ render: () => h(VueMarkdown, { text: 'see [1] and *more', options: opts }) });
+    app.mount(el);
+    cleanups.push(() => app.unmount());
+    await nextTick();
+    expect(el.querySelector('.limmat-cite')).toBeNull();
+    opts.citations = true;
+    await nextTick();
+    expect(el.firstElementChild?.innerHTML).toBe(renderOpen('see [1] and *more', { citations: true }).innerHTML);
   });
 });
 

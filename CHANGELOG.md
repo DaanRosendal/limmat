@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- The React, Vue, Svelte, and Solid wrappers now apply new `options` after mount: a changed setting renders the message again, and a new inline callback is used without one.
+
 ## [0.6.0] - 2026-11-29
 
 ### Added

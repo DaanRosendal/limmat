@@ -4,7 +4,14 @@ import { render } from '@solidjs/web';
 import { Markdown } from 'limmat/solid';
 import { createComponent, createEffect, createSignal, flush } from 'solid-js';
 
-const [state, setState] = createSignal({ text: '', done: false, other: 0 });
+// A new options object and callback on every render, as inline JSX gives. The callback reports the render it came from.
+const clickFor = (n: number) => () => {
+  (window as any).clicks.push(n);
+  return true;
+};
+(window as any).clicks = [];
+
+const [state, setState] = createSignal({ text: '', done: false, other: 0, cite: false });
 const dispose = render(() => {
   const p = document.createElement('p');
   p.setAttribute('data-other', '');
@@ -23,6 +30,10 @@ const dispose = render(() => {
     get done() {
       return state().done;
     },
+    get options() {
+      const s = state();
+      return { citations: s.cite, onLinkClick: clickFor(s.other) };
+    },
     class: 'msg',
   }) as unknown as Node;
   wrap.append(md);
@@ -36,6 +47,10 @@ const dispose = render(() => {
   },
   bump: () => {
     setState({ ...state(), other: state().other + 1 });
+    flush();
+  },
+  cite: (cite: boolean) => {
+    setState({ ...state(), cite });
     flush();
   },
   unmount: () => dispose(),
