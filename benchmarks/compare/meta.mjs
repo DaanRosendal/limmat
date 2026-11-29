@@ -234,6 +234,8 @@ export async function networkMeta(local) {
   for (const t of TOOLS) {
     const l = local[t.id];
     const time = JSON.parse(sh('npm', ['view', t.npm, 'time', '--json']));
+    // limmat is compared before its release is tagged, so its new version is not on npm yet: it is released today.
+    if (!time[l.version] && t.id === 'limmat') time[l.version] = new Date().toISOString();
     if (!time[l.version]) throw new Error(`${t.npm}@${l.version} is not on npm`);
     // time.created, not the earliest version: the npm name "streamdown" holds versions from 2020 that belong to an unrelated, older package.
     const first = time.created;
