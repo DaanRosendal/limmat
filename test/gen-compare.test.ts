@@ -120,9 +120,9 @@ describe('compare table: render', () => {
     const labels = lines.slice(head + 2, head + 9).map((l) => l.split('|')[1].trim());
     expect(labels).toEqual([
       'Native framework support',
-      'Runtime dependencies',
       'Safe by default',
       'No raw markers while streaming',
+      'Runtime dependencies',
       'CommonMark examples passed',
       'Size (gzip)',
       'Last release',
@@ -182,14 +182,14 @@ describe('compare table: render', () => {
     expect(bullet(out, 'react-markdown and marked are not built for streaming')).toContain('each write parses the whole text again');
   });
 
-  it('marks dependencies by the total only: none, 1 to 5, more', () => {
-    expect(cellsOf(out, 'Runtime dependencies')).toEqual(['✅ 0', '✅ 0', '❌ 117', '✅ 0', '❌ 40', '✅ 0', '❌ 60', '✅ 0']);
+  it('shows the total dependency count as a plain number, with no mark', () => {
+    expect(cellsOf(out, 'Runtime dependencies')).toEqual(['0', '0', '117', '0', '40', '0', '60', '0']);
     const r = make();
     Object.assign(r.tools[1], { directDeps: 1, totalDeps: 1 });
     Object.assign(r.tools[2], { directDeps: 2, totalDeps: 5 });
     Object.assign(r.tools[3], { directDeps: 2, totalDeps: 6 });
     Object.assign(r.tools[4], { directDeps: 0, totalDeps: 0 });
-    expect(cellsOf(render(r, data), 'Runtime dependencies').slice(1)).toEqual(['⚠️ 1', '⚠️ 5', '❌ 6', '✅ 0', '✅ 0', '❌ 60', '✅ 0']);
+    expect(cellsOf(render(r, data), 'Runtime dependencies').slice(1)).toEqual(['1', '5', '6', '0', '0', '60', '0']);
   });
 
   it('shows the size in kB with one decimal and nothing else', () => {
@@ -214,15 +214,16 @@ describe('compare table: render', () => {
     expect(cellsOf(out, 'No raw markers while streaming')).toEqual(['✅', '✅', '✅', '❌', '✅', '✅', '✅', '✅']);
   });
 
-  it('marks CommonMark at 50 and 80 percent exactly as the footnote says', () => {
+  it('shows the CommonMark share as a plain rounded percentage, with no mark', () => {
     const r = make();
     const set = (i: number, passed: number) => Object.assign(r.tools[i].probes['p7-commonmark'], { passed, total: 100 });
     set(0, 50);
     set(1, 80);
     set(2, 81);
     set(3, 49);
-    expect(cellsOf(render(r, data), 'CommonMark examples passed').slice(0, 4)).toEqual(['⚠️ 50%', '⚠️ 80%', '✅ 81%', '❌ 49%']);
-    expect(cellsOf(out, 'CommonMark examples passed')[0]).toBe('⚠️ 59%');
+    set(4, 80.5);
+    expect(cellsOf(render(r, data), 'CommonMark examples passed').slice(0, 5)).toEqual(['50%', '80%', '81%', '49%', '81%']);
+    expect(cellsOf(out, 'CommonMark examples passed')[0]).toBe('59%');
   });
 
   it('shows the release as a month and bolds it only when it is over a year before checkedOn', () => {
