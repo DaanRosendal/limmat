@@ -241,7 +241,7 @@ function cells(t, data, checkedOn) {
   c.safe = MARK[combine([pr['p1-raw-html'].result, pr['p2-link-schemes'].result])];
   c.markers = MARK[combine([pr['p6-markers'].result])];
   const share = pct(pr['p7-commonmark']);
-  c.commonmark = `${share > 80 ? MARK.pass : share >= 50 ? MARK.partial : MARK.fail} ${Math.round(share)}%`;
+  c.commonmark = `${Math.round(share)}%`; // a plain share: a pass mark would need a threshold, and any threshold is arbitrary
   c.size = `${kb(t.gzipBytes)} kB`;
   const [y, m] = t.releaseDate.split('-').map(Number);
   const month = `${MONTHS[m - 1]}&nbsp;${y}`;

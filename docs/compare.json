@@ -68,7 +68,7 @@
     "detailsSummary": "How this was measured",
     "versions": "Versions: {versions}. Node {node}, Playwright {playwright}, Chromium {chromium}.",
     "metrics": [
-      "Rules: safe means no script ran and no unsafe link scheme (such as `javascript:`) was kept. The raw-markers row shows a check for none, a warning for 1 to 3 leaked constructs, and a cross for more. CommonMark scores compare tag structure and text on all {cmTotal} examples of spec 0.31.2, so they are approximate. A check is over 80 percent, a warning 50 to 80, and a cross below. Dependencies are all packages installed below the library, not counting React. Bold marks a release more than a year old."
+      "Rules: safe means no script ran and no unsafe link scheme (such as `javascript:`) was kept. The raw-markers row shows a check for none, a warning for 1 to 3 leaked constructs, and a cross for more. CommonMark scores compare tag structure and text on all {cmTotal} examples of spec 0.31.2, so they are approximate. Dependencies are all packages installed below the library, not counting React. Bold marks a release more than a year old."
     ]
   },
   "details": {
