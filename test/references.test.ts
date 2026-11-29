@@ -8,7 +8,8 @@ const R = (md: string, o: Options = {}) => render(md, 'whole', o).innerHTML;
 const O = (md: string, o: Options = {}) => renderOpen(md, o).innerHTML;
 const ext = (href: string, text: string) =>
   '<a class="limmat-link" href="' + href + '" target="_blank" rel="noopener noreferrer">' + text + '</a>';
-const site = (href: string, text: string) => '<a class="limmat-link" href="' + href + '">' + text + '</a>';
+const site = (href: string, text: string, title?: string) =>
+  '<a class="limmat-link" href="' + href + '"' + (title === undefined ? '' : ' title="' + title + '"') + '>' + text + '</a>';
 const pend = (text: string) => '<a class="limmat-ref-pending">' + text + '</a>';
 
 describe('reference links, finished text', () => {
@@ -32,9 +33,9 @@ describe('reference links, finished text', () => {
     ['labels match without case and with any run of spaces', '[a][Foo  Bar]\n\n[foo bar]: /u\n', '<p>' + site('/u', 'a') + '</p>'],
     ['the first definition wins', '[a][x]\n\n[x]: /one\n[x]: /two\n', '<p>' + site('/one', 'a') + '</p>'],
     [
-      'a title is dropped, in quotes, parentheses, or on the next line',
-      '[a][x] [b][y] [c][z]\n\n[x]: /x "t"\n[y]: /y (t)\n[z]: /z\n  \'t\'\n',
-      '<p>' + site('/x', 'a') + ' ' + site('/y', 'b') + ' ' + site('/z', 'c') + '</p>',
+      'a title in quotes, in parentheses, or on the next line',
+      '[a][x] [b][y] [c][z]\n\n[x]: /x "t"\n[y]: /y (u)\n[z]: /z\n  \'v\'\n',
+      '<p>' + site('/x', 'a', 't') + ' ' + site('/y', 'b', 'u') + ' ' + site('/z', 'c', 'v') + '</p>',
     ],
     ['a destination in angle brackets', '[a][x]\n\n[x]: <https://e.com/a(b)>\n', '<p>' + ext('https://e.com/a(b)', 'a') + '</p>'],
     ['emphasis inside the link text', '[*a*][x]\n\n[x]: /u\n', '<p>' + site('/u', '<em>a</em>') + '</p>'],
@@ -105,6 +106,12 @@ describe('reference links, finished text', () => {
 });
 
 describe('reference links while streaming', () => {
+  it('a definition waits for the start of the next line, which may hold its title', () => {
+    expect(O('[a][z]\n\n[z]: /z\n')).toBe('<p>' + pend('a') + '</p>');
+    expect(O("[a][z]\n\n[z]: /z\n  't")).toBe('<p>' + pend('a') + '</p>');
+    expect(O("[a][z]\n\n[z]: /z\n  't'\n")).toBe('<p>' + site('/z', 'a', 't') + '</p>');
+    expect(O('[a][z]\n\n[z]: /z\nx')).toBe('<p>' + site('/z', 'a') + '</p><p>x</p>');
+  });
   it('a full reference waits as a link with no destination, and gets it when the definition arrives', () => {
     expect(O('See [the docs][1].\n\n')).toBe('<p>See ' + pend('the docs') + '.</p>');
     expect(O('See [the docs][1].\n\n[1]: https://e.co')).toBe('<p>See ' + pend('the docs') + '.</p>');

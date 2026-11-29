@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Link and image titles, like `[docs](/d "The docs")`, now become a `title` attribute, which browsers show on hover.
+
 ### Changed
 
 - **Breaking:** clearer option names: `html` is now `allowedHtmlTags`, `isInternalPath` is `isPathAllowed`, and `externalLinksNewTab` is `openLinksInNewTab`. Rename them in your options.

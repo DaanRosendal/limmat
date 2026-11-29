@@ -25,6 +25,7 @@ export function audit(root: Element): string[] {
     'decoding',
     'referrerpolicy',
     'open',
+    'title',
   ];
   // A relative path (`guide.md`, `#intro`) has no scheme and starts with neither a slash nor a backslash.
   const SAFE_HREF = /^(https?:\/\/[^/?#\s]|(?:mailto|tel|irc|ircs|xmpp):[^\s]|\/(?![/\\])|(?![a-z][a-z0-9+.-]*:)[^/\\\s])/i;
@@ -44,6 +45,7 @@ export function audit(root: Element): string[] {
     for (const a of Array.from(e.attributes)) {
       if (!ATTRS.includes(a.name)) bad.push(`attr ${a.name}`);
       if (a.name.startsWith('on')) bad.push(`handler ${a.name}`);
+      if (a.name === 'title' && tag !== 'A' && tag !== 'IMG') bad.push(`title on ${tag}`);
       if (a.name === 'href' && (tag !== 'A' || !SAFE_HREF.test(a.value))) bad.push(`href ${a.value}`);
       if (a.name === 'src' && (tag !== 'IMG' || !SAFE_SRC.test(a.value))) bad.push(`src ${a.value}`);
       // Written percent-encoded, a URL holds no raw space or backslash.

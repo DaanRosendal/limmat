@@ -23,7 +23,7 @@ const cases: [string, string][] = [
   ['\\*a\\*', '<p>*a*</p>'],
   ['a \\# b', '<p>a # b</p>'],
   ['[a](https://x.com)', `<p>${EXT}a</a></p>`],
-  ['[a](https://x.com "title")', `<p>${EXT}a</a></p>`],
+  ['[a](https://x.com "title")', '<p><a href="https://x.com" title="title" target="_blank" rel="noopener noreferrer">a</a></p>'],
   ['[a](<https://x.com>)', `<p>${EXT}a</a></p>`],
   ['[a](https://x.com/a_(b))', '<p><a href="https://x.com/a_(b)" target="_blank" rel="noopener noreferrer">a</a></p>'],
   ['[a](https://x.com/a_(b)) and more', '<p><a href="https://x.com/a_(b)" target="_blank" rel="noopener noreferrer">a</a> and more</p>'],
@@ -415,12 +415,19 @@ describe('block structure while streaming', () => {
     expect(html(render(md, 'char'))).toBe(want);
   });
   const titleCases: [string, string, string][] = [
-    ['a title with an escaped double quote still makes a link', '[a](/u "ti\\"tle")', '<p><a href="/u">a</a></p>'],
-    ['a single-quoted title with an escaped quote', "[a](/u 'it\\'s')", '<p><a href="/u">a</a></p>'],
-    ['a parenthesized title with an escaped parenthesis', '[a](/u (x\\)y))', '<p><a href="/u">a</a></p>'],
-    ['an escaped backslash does not escape the closing quote', '[a](/u "x\\\\")', '<p><a href="/u">a</a></p>'],
+    ['a title with an escaped double quote', '[a](/u "ti\\"tle")', '<p><a href="/u" title="ti&quot;tle">a</a></p>'],
+    ['a single-quoted title with an escaped quote', "[a](/u 'it\\'s')", '<p><a href="/u" title="it\'s">a</a></p>'],
+    ['a parenthesized title with an escaped parenthesis', '[a](/u (x\\)y))', '<p><a href="/u" title="x)y">a</a></p>'],
+    ['an escaped backslash does not escape the closing quote', '[a](/u "x\\\\")', '<p><a href="/u" title="x\\">a</a></p>'],
+    ['a title decodes entities', '[a](/u "a &amp; b &#33;")', '<p><a href="/u" title="a &amp; b !">a</a></p>'],
+    ['an empty title is kept', '[a](/u "")', '<p><a href="/u" title="">a</a></p>'],
+    [
+      'an image title',
+      '![x](https://x.com/i.png "T")',
+      '<p><img alt="x" loading="lazy" decoding="async" referrerpolicy="no-referrer" title="T" src="https://x.com/i.png"></p>',
+    ],
     ['a title whose quote is escaped to the end never closes, so the link is text', '[a](/u "x\\")', '<p>[a](/u "x")</p>'],
-    ['a plain title still makes a link', '[a](/u "title")', '<p><a href="/u">a</a></p>'],
+    ['a plain title', '[a](/u "title")', '<p><a href="/u" title="title">a</a></p>'],
   ];
   it.each(titleCases)('%s', (_name, md, want) => {
     expect(html(render(md))).toBe(want);

@@ -11,7 +11,7 @@ export type Inline =
   | { k: 'c'; s: string } // inline code
   | { k: 'br' }
   | { k: 'e'; tag: 'em' | 'strong' | 'del' | (typeof HTML_TAGS)[number]; kids: Inline[] }
-  | { k: 'l'; href: string; img: boolean; kids: Inline[]; ref?: string; sc?: true; tl?: string } // link, or image (img: rendered as its alt text). `ref`: a reference link's label, normalized, whose destination is looked up when it renders (`sc`: a shortcut `[label]`, `tl`: the raw `][label]` after the text)
+  | { k: 'l'; href: string; title?: string; img: boolean; kids: Inline[]; ref?: string; sc?: true; tl?: string } // link, or image (img: rendered as its alt text). `ref`: a reference link's label, normalized, whose destination is looked up when it renders (`sc`: a shortcut `[label]`, `tl`: the raw `][label]` after the text)
   | { k: 'a'; s: string; href: string; ang?: true } // autolink, the text is the URL or email (`ang`: written in angle brackets)
   | { k: 'f'; s: string } // footnote reference, `s` is its label
   | { k: 'r'; s: string; raw: string } // citation: its id ('1', 'web:1'), and on the first of a group the text it was written as
@@ -32,6 +32,7 @@ interface N {
   tag?: string; // emphasis or HTML element name
   kids?: N[]; // children of emphasis and links
   href?: string; // link or autolink target, not yet checked by safeUrl
+  title?: string; // a link or image title
   ang?: true; // autolink written in angle brackets
   disp?: boolean; // display math
   open?: true; // math that is still open
@@ -95,13 +96,16 @@ const decodeDest = (d: string) => d.replace(DEST_ESC, (_m, e, dd, h, nm) => e ??
  * The link reference definitions (`[label]: destination "title"`) at the start of a paragraph's text, one or more lines each.
  * Returns each label (normalized) with its destination, where the rest of the paragraph starts, and `hold`: while streaming
  * (`spec`), the text from `end` on may still become a definition, so it is hidden. `gl` is where the last line starts when it
- * is not complete yet. A definition is returned only once it is certain: its destination ends a complete line (a title on the
- * next line may still come, but whether it is valid or not, the definition stands), or its title ends a complete line. So one
- * that is returned stays a definition whatever follows, and registering it can never be undone. Titles are dropped, as for
- * inline links.
+ * is not complete yet. A definition is returned only once it is certain, with its title: its title ends a complete line, or
+ * its destination does and the next line has started without a title. So one that is returned stays a definition whatever
+ * follows, and registering it can never be undone.
  */
-export function parseDefs(t: string, spec: boolean, gl = Infinity): { defs: [string, string][]; end: number; hold: boolean } {
-  const defs: [string, string][] = [];
+export function parseDefs(
+  t: string,
+  spec: boolean,
+  gl = Infinity,
+): { defs: [string, string, string | undefined][]; end: number; hold: boolean } {
+  const defs: [string, string, string | undefined][] = [];
   const n = t.length;
   let j = 0;
   const out = (hold: boolean) => ({ defs, end: j, hold: hold && spec });
@@ -146,29 +150,24 @@ export function parseDefs(t: string, spec: boolean, gl = Infinity): { defs: [str
       k = e;
     }
     const de = eol(k); // where the destination's line ends, if nothing follows the destination on it
-    const sure = de >= 0 && de < gl;
-    if (sure) defs.push([lab, decodeDest(dest)]);
     let end = -1;
+    let title: string | undefined;
     const p = ws(k);
     if (p > k && p < n && (t[p] === '"' || t[p] === "'" || t[p] === '(')) {
       const close = t[p] === '(' ? ')' : t[p];
       let e = p + 1;
       while (e < n && t[e] !== close && !(close === ')' && t[e] === '(')) e += t[e] === '\\' ? 2 : 1;
-      if (e >= n && spec) {
-        if (sure) j = Math.min(de + 1, n);
-        return out(true);
+      if (e >= n && spec) return out(true); // the title is still arriving
+      if (t[e] === close) {
+        end = eol(e + 1);
+        if (end >= 0) title = decodeDest(t.slice(p + 1, e));
       }
-      if (t[e] === close) end = eol(e + 1);
-    }
-    if (end >= gl) {
-      // the line with the title may still grow
-      if (sure) j = Math.min(de + 1, n);
-      return out(true);
-    }
+    } else if (spec && p >= n) return out(true); // the next line, which may hold a title, has not started yet
+    if (end >= gl) return out(true); // the line with the title may still grow
     if (end < 0) end = de; // no title, or not a valid one: the destination must end its line
     if (end < 0) return out(false);
     if (end >= gl) return out(true); // its line may still grow
-    if (!sure) defs.push([lab, decodeDest(dest)]);
+    defs.push([lab, decodeDest(dest), title]);
     j = Math.min(end + 1, n);
   }
   return out(false);
@@ -206,7 +205,7 @@ function merge(t: N[]): N[] {
 }
 
 // `w` is a work budget shared by one parseInline call, so hostile input cannot make destination scans quadratic.
-function parseDest(s: string, j: number, w: { n: number }): { end: number; href: string } | 'p' | null {
+function parseDest(s: string, j: number, w: { n: number }): { end: number; href: string; title?: string } | 'p' | null {
   const n = s.length;
   if (w.n <= 0) return null;
   j++;
@@ -247,7 +246,7 @@ function parseDest(s: string, j: number, w: { n: number }): { end: number; href:
   const skip = () => {
     while (s[j] === ' ' || s[j] === '\t' || s[j] === '\n') j++;
   };
-  const href = () => dest.replace(DEST_ESC, (_m, e, d, h, nm) => e ?? entChar(d, h, nm));
+  const href = () => decodeDest(dest);
   skip();
   if (j >= n) return 'p';
   if (s[j] === ')') return { end: j + 1, href: href() };
@@ -259,10 +258,11 @@ function parseDest(s: string, j: number, w: { n: number }): { end: number; href:
     while (k < lim && s[k] !== close) k += s[k] === '\\' && ESC.test(s[k + 1] ?? '') ? 2 : 1;
     w.n -= k - j;
     if (k >= lim) return k >= n ? 'p' : null;
+    const title = s.slice(j + 1, k);
     j = k + 1;
     skip();
     if (j >= n) return 'p';
-    if (s[j] === ')') return { end: j + 1, href: href() };
+    if (s[j] === ')') return { end: j + 1, href: href(), title: decodeDest(title) };
   }
   return null;
 }
@@ -714,7 +714,7 @@ export function parseInline(s: string, spec: boolean, tags: ReadonlySet<string> 
         for (const z of kids) md = Math.max(md, z.d ?? 0);
         if (md >= MAXDEPTH) for (const z of kids) out.push(z);
         else {
-          out.push({ k: 'l', href: r.href, img: open.img, kids, d: md + 1 });
+          out.push({ k: 'l', href: r.href, title: r.title, img: open.img, kids, d: md + 1 });
           // A link cannot contain a link: the open link brackets before this one stay text (an image may still contain it).
           if (!open.img)
             for (const bj of brk)

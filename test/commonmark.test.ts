@@ -37,9 +37,10 @@ function canon(root: Element): string {
       return `<pre><code>${walk(e.querySelector('code')!.firstChild ?? document.createTextNode('')).replace(/\n$/, '')}</code></pre>`;
     if (tag === 'input' || tag === 'span' || tag === 'button') return '';
     let attrs = '';
-    if (tag === 'a') attrs = ` href="${e.getAttribute('href')}"`;
+    const ti = e.hasAttribute('title') ? ` title="${e.getAttribute('title')}"` : '';
+    if (tag === 'a') attrs = ` href="${e.getAttribute('href')}"${ti}`;
     if (tag === 'ol' && e.getAttribute('start')) attrs = ` start="${e.getAttribute('start')}"`;
-    if (tag === 'img') return `<img src="${e.getAttribute('src')}" alt="${e.getAttribute('alt')}">`;
+    if (tag === 'img') return `<img src="${e.getAttribute('src')}" alt="${e.getAttribute('alt')}"${ti}>`;
     if (tag === 'br' || tag === 'hr') return `<${tag}>`;
     return `<${tag}${attrs}>${kids()}</${tag}>`;
   };

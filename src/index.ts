@@ -250,20 +250,20 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
   // here, and patched in place when its definition arrives: the block is never rebuilt. The log rolls back with a rebuild, like
   // the footnote log, and end() turns full references that never got a definition back into their text.
   type Wait = { k: string; ns: ChildNode[]; x: Extract<Inline, { k: 'l' }>; done?: true };
-  const refs = new Map<string, string>(); // label to destination, the first definition of each, at most MAX_DEFS
+  const refs = new Map<string, [string, string | undefined]>(); // label to destination and title, the first definition of each, at most MAX_DEFS
   const refLog: Wait[] = [];
   const refWait = new Map<string, Wait[]>();
   const refBack = (to: number) => {
     while (refLog.length > to) refWait.get(refLog.pop()!.k)?.pop();
   };
-  const defRef = (k: string, href: string) => {
+  const defRef = (k: string, href: string, title: string | undefined) => {
     if (refs.has(k) || refs.size >= MAX_DEFS) return;
-    refs.set(k, href);
+    refs.set(k, [href, title]);
     for (const w of refWait.get(k) ?? []) {
       if (w.done) continue;
       w.done = true;
       const box = h('span');
-      const into = linkOut(box, { ...w.x, href }, false);
+      const into = linkOut(box, { ...w.x, href, title }, false);
       const one = w.ns.length === 1 && w.x.sc; // a shortcut of plain text, drawn as one text node
       const kids = one ? [] : w.x.sc ? w.ns.slice(1, -1) : Array.from(w.ns[0].childNodes);
       if (into) into.append(...(one ? [plain(w.x.kids)] : kids));
@@ -279,7 +279,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     // where the last line starts in `t` when it is still arriving (a blank last line is trimmed off, so then all of `t` is complete)
     const gl = grow ? ls.slice(0, -1).reduce((a, x) => a + x.trimStart().length + 1, 0) : Infinity;
     const r = parseDefs(t, spec, gl);
-    for (const [k, v] of r.defs) defRef(k, v);
+    for (const [k, v, ti] of r.defs) defRef(k, v, ti);
     return (r.hold ? '' : t.slice(r.end)) || null;
   };
   const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -295,7 +295,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
 
   // The <img> elements of the blocks that sync() is rebuilding, so a rebuilt open block keeps the images it already loaded.
   let imgPool: Map<string, HTMLElement[]> | null = null;
-  const imgKey = (e: Element) => `${e.getAttribute('src')}\n${e.getAttribute('alt')}`;
+  const imgKey = (e: Element) => `${e.getAttribute('src')}\n${e.getAttribute('alt')}\n${e.getAttribute('title')}`;
 
   // The boxes `renderMath` has filled (or is filling) in the blocks that sync() is rebuilding, so a rebuilt open block keeps them.
   let mathPool: Map<string, HTMLElement[]> | null = null;
@@ -449,7 +449,8 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     const src = x.k === 'l' && isImg ? imageSrc(x.href) : null;
     if (x.k === 'l' && src) {
       const alt = plain(x.kids);
-      const kept = imgPool?.get(`${src}\n${alt}`)?.shift();
+      const title = x.title ?? null;
+      const kept = imgPool?.get(`${src}\n${alt}\n${title}`)?.shift();
       if (kept) {
         parent.append(kept);
         return null;
@@ -460,9 +461,10 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
         ['loading', 'lazy'],
         ['decoding', 'async'],
         ['referrerpolicy', 'no-referrer'],
+        ['title', title],
         ['src', encodeUrl(src)],
-      ])
-        im.setAttribute(k, v); // src last, so the other attributes are in place when the request starts
+      ] as [string, string | null][])
+        if (v !== null) im.setAttribute(k, v); // src last, so the other attributes are in place when the request starts
       if (im.complete && im.naturalWidth > 0) im.classList.add(cls('image-loaded')); // from the cache: no load event may follow
       parent.append(im);
       return null;
@@ -481,6 +483,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
     }
     const a = h('a', cls('link'));
     a.setAttribute('href', encodeUrl(href));
+    if (x.k === 'l' && x.title !== undefined) a.setAttribute('title', x.title);
     if (newTab && /^https?:/i.test(href)) {
       a.setAttribute('target', '_blank');
       a.setAttribute('rel', 'noopener noreferrer');
@@ -568,7 +571,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
             waitRef(f.el, y, f.il);
             continue;
           }
-          y = { ...y, href: d };
+          y = { ...y, href: d[0], title: d[1] };
         }
         const into = linkOut(f.el, y, f.il);
         if (into && y.k === 'l') st.push({ nodes: y.kids, i: 0, el: into, il: true });
