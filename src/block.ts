@@ -204,12 +204,14 @@ function pipeHead(L: string[], j: number, partial: boolean, final: boolean): 0 |
   }
   return growing && prefix(nx) ? 2 : 0;
 }
-function interrupts(l: string, det = false, mt = 0): boolean {
+/** `lazy`: the line has not matched the prefix of an open quote or list item, so the paragraph it would continue is not its container and any list item starts a list (a number other than 1, or an empty one, too). */
+function interrupts(l: string, det = false, mt = 0, lazy = false): boolean {
   if (det && (opener(l) || CLOSE.test(l))) return true;
   if (mt & 1 && mathOpen(l)) return true;
   if (mt & 2 && FNDEF.test(l)) return true;
   if (fence(l) || atx(l) || HR.test(l) || BQ.test(l)) return true;
   const m = LI.exec(l);
+  if (lazy) return !!m && m[1].length < 4;
   return !!m && !!m[4] && m[1].length < 4 && m[2].length < 4 && (!/\d/.test(m[2]) || parseInt(m[2], 10) === 1);
 }
 
@@ -328,12 +330,17 @@ const isCode = (l: string, c0 = 0) => {
 /** The line without its first four columns of indent. A tab that is only partly used leaves its spaces. */
 export const dedent4 = (l: string, c0 = 0) => cut(l, 4, c0);
 const newLast = (): Last => ({ para: false, tbl: false, prev: '', pre: [], fe: null });
-const dropQuote = (c: string) => c.replace(/^ {0,3}> ?/, '');
+const dropQuote = (c: string) => unquote(c);
 /** The column where the content of the list item that line `l` (matched by `m`) opens starts. */
 const itemOff = (m: RegExpExecArray, c0 = 0) => {
   const k = m[1].length + m[2].length;
   const w = m[3] ? cols(m[3], c0 + k, 5) : 1;
   return k + (!m[4] || w > 4 ? 1 : w);
+};
+/** The text of a list item's first line (matched by `m`) after its marker and the spaces up to the content column `off`, where a tab counts its columns. */
+const itemText = (l: string, m: RegExpExecArray, off: number, c0 = 0) => {
+  const k = m[1].length + m[2].length;
+  return cut(l.slice(k), off - k, c0 + k);
 };
 function step(s: Last, c: string, det: boolean, mt: number): void {
   let k = 0;
@@ -343,7 +350,7 @@ function step(s: Last, c: string, det: boolean, mt: number): void {
     c = w === 0 ? dropQuote(c) : cut(c, w);
   }
   if (k < s.pre.length) {
-    if (s.para && c.trim() && !interrupts(c, det, mt)) {
+    if (s.para && c.trim() && !interrupts(c, det, mt, true)) {
       s.prev = c; // a lazy line continues the paragraph of the innermost container
       return;
     }
@@ -366,7 +373,7 @@ function step(s: Last, c: string, det: boolean, mt: number): void {
       c = dropQuote(c);
     } else if ((m = LI.exec(c)) && m[1].length < 4 && !HR.test(c) && (!s.para || interrupts(c, det, mt))) {
       s.pre.push(itemOff(m));
-      c = c.slice(s.pre[s.pre.length - 1]);
+      c = itemText(c, m, s.pre[s.pre.length - 1]);
     } else break;
     s.para = false;
   }
@@ -389,7 +396,7 @@ function indentEnd(L: string[], i: number, c0: number): { e: number; j: number }
 }
 
 /** End (exclusive) of the blockquote starting at line i. */
-function quoteEnd(L: string[], i: number, det: boolean, mt: number): number {
+function quoteEnd(L: string[], i: number, det: boolean, mt: number, c0 = 0): number {
   const n = L.length;
   // Lazy continuation (a line without `>`) is only allowed right after paragraph text.
   let j = i;
@@ -397,11 +404,11 @@ function quoteEnd(L: string[], i: number, det: boolean, mt: number): number {
   let fe: Closer | null = null;
   for (; j < n && L[j].trim(); j++) {
     if (!BQ.test(L[j])) {
-      if (!s.para || interrupts(L[j], det, mt)) break;
+      if (!s.para || interrupts(L[j], det, mt, true)) break;
       s.prev = L[j];
       continue;
     }
-    const c = dropQuote(L[j]);
+    const c = unquote(L[j], c0);
     const f = fe ? null : fence(c);
     const mo = fe || f || !(mt & 1) ? null : mathOpen(c);
     if (fe) {
@@ -420,7 +427,7 @@ function quoteEnd(L: string[], i: number, det: boolean, mt: number): number {
 
 /**
  * Extent of the list item starting at line i, whose content starts at column `off` and has text on its first line
- * if `text` (from column `first`, for a footnote definition). Returns the end of its content (`last`) and the end including
+ * if `text` (`head` is that text). Returns the end of its content (`last`) and the end including
  * trailing blank lines (`j`).
  */
 function itemEnd(
@@ -430,7 +437,7 @@ function itemEnd(
   text: boolean,
   det: boolean,
   mt: number,
-  first = off,
+  head = '',
   c0 = 0,
 ): { last: number; j: number } {
   const n = L.length;
@@ -439,7 +446,7 @@ function itemEnd(
   let blank = false;
   let last = i + 1;
   const s = newLast();
-  if (text) step(s, L[i].slice(first), det, mt);
+  if (text) step(s, head, det, mt);
   for (; j < n; j++) {
     const x = L[j];
     if (fe) {
@@ -569,7 +576,7 @@ export function scan(
     if (mt & 2) {
       const fm = FNDEF.exec(l);
       if (fm) {
-        const { last, j } = itemEnd(L, i, 4, !!l.slice(fm[0].length).trim(), !!det, mt, fm[0].length, c0);
+        const { last, j } = itemEnd(L, i, 4, !!l.slice(fm[0].length).trim(), !!det, mt, l.slice(fm[0].length), c0);
         U.push({ k: 'n', a: i, e: last, b: j, lab: fm[1], fo: fm[0].length });
         i = j;
         continue;
@@ -602,7 +609,7 @@ export function scan(
       U.push({ k: 'hr', a: i, e: i + 1, b: i + 1 });
       i++;
     } else if (BQ.test(l)) {
-      const j = quoteEnd(L, i, !!det, mt);
+      const j = quoteEnd(L, i, !!det, mt, c0);
       U.push({ k: 'q', a: i, e: j, b: j });
       i = j;
     } else if ((m = LI.exec(l))) {
@@ -612,7 +619,7 @@ export function scan(
       }
       const ord = /\d/.test(m[2]);
       const off = itemOff(m, c0);
-      const { last, j } = itemEnd(L, i, off, !!m[4], !!det, mt, off, c0);
+      const { last, j } = itemEnd(L, i, off, !!m[4], !!det, mt, itemText(l, m, off, c0), c0);
       U.push({ k: 'li', a: i, e: last, b: j, ord, num: ord ? parseInt(m[2], 10) : 0, off, mk: m[2].slice(-1) });
       i = j;
     } else {

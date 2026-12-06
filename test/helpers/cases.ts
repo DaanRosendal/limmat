@@ -221,4 +221,7 @@ export const CORPUS: string[] = [
   '1.     indented code\n\n   paragraph\n\n       more code\n\n-\t\tfoo\n- next item\n',
   // A NUL becomes U+FFFD in text, a code span, and a fence (#63), and a repeated footnote definition is ignored (#62).
   'NUL: x\x00y and `c\x00d`\n\n```\na\x00b\n```\n\n    i\x00j\n\nNote[^n] and again[^n].\n\n[^n]: first\n\n[^n]: repeated\n\n[^m]: unused\n',
+  // A lazy line that starts a list ends the quote (#59), and a tab after a marker still lets the next line continue the paragraph (#60).
+  '> q\n2. x\n3. y\n\n> r\n10. f\n\n- a\n  > q\n  2. x\n\n> - a\n> q\n> 2. x\n',
+  '-\tx\ntext\n\n1.\tx\nmore\n\n>\tq\ntext\n\n- \tx\n  b\n',
 ];

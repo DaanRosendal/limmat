@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - A repeated footnote definition is now ignored, so the first one wins and ids stay unique, as in cmark-gfm.
 - A NUL character in the text now becomes U+FFFD, as in CommonMark, instead of staying in the output.
+- A line that starts a list now ends the paragraph of a quote or list item instead of joining it, so `> q` followed by `2. x` shows a quote and a list.
+- A tab after a list or quote marker no longer cuts off the next line of the same paragraph.
 
 ## [0.8.0] - 2026-11-29
 

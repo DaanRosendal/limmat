@@ -1408,3 +1408,25 @@ describe('NUL becomes the replacement character (#63)', () => {
     expect(renderToString(`x${nul}y`)).toContain(`<p>x${bad}y</p>`);
   });
 });
+
+describe('a lazy line that starts a list, and a tab after a marker (#59, #60)', () => {
+  const OL2 = '<ol start="2"><li>x</li></ol>';
+  it.each<[string, string]>([
+    ['> q\n2. x', `<blockquote><p>q</p></blockquote>${OL2}`],
+    ['> q\n10. f', '<blockquote><p>q</p></blockquote><ol start="10"><li>f</li></ol>'],
+    ['> q\n2. x\n3. y', '<blockquote><p>q</p></blockquote><ol start="2"><li>x</li><li>y</li></ol>'],
+    ['> q\n  2. x', `<blockquote><p>q</p></blockquote>${OL2}`],
+    ['> q\n1. x', '<blockquote><p>q</p></blockquote><ol><li>x</li></ol>'],
+    ['- a\n  > q\n  2. x', `<ul><li>a<blockquote><p>q</p></blockquote>${OL2}</li></ul>`],
+    ['> - a\n> q\n> 2. x', `<blockquote><ul><li>a\nq</li></ul>${OL2}</blockquote>`],
+    ['-\tx\ntext', '<ul><li>x\ntext</li></ul>'],
+    ['1.\tx\nmore', '<ol><li>x\nmore</li></ol>'],
+    ['>\tq\ntext', '<blockquote><p>q\ntext</p></blockquote>'],
+    ['>\tq\n>\tr\ns', '<blockquote><p>q\nr\ns</p></blockquote>'],
+    ['- \tx\n  b', '<ul><li>x\nb</li></ul>'],
+  ])('%j', (md, want) => {
+    expect(html(render(md))).toBe(want);
+    expect(html(render(md, 'char'))).toBe(want);
+    expect(html(render(md, 'random', {}, 7))).toBe(want);
+  });
+});
