@@ -1409,6 +1409,44 @@ describe('NUL becomes the replacement character (#63)', () => {
   });
 });
 
+describe('link destinations and raw HTML tags shown as text (#61, #41)', () => {
+  const a = (href: string, title = '') => `<a href="${href}"${title} target="_blank" rel="noopener noreferrer">`;
+  it.each(['whole', 'char', 'random'] as const)('a plain destination with an unbalanced parenthesis is not a link, split %s', (split) => {
+    expect(html(render('[a](](/u "t")', split))).toBe('<p>[a](](/u "t")</p>');
+    expect(html(render('x[a]([a](https://x.com "t"),', split))).toBe(`<p>x[a](${a('https://x.com', ' title="t"')}a</a>,</p>`);
+    expect(html(render('[a](u(v) "t")', split))).toBe('<p><a href="u(v)" title="t">a</a></p>');
+  });
+
+  it.each(['whole', 'char', 'random'] as const)('a title needs whitespace after a pointy destination, split %s', (split) => {
+    expect(html(render('[a](<u/v>"t")', split))).toBe('<p>[a](&lt;u/v&gt;"t")</p>');
+    expect(html(render("![a](<u/v>'t')", split))).toBe("<p>![a](&lt;u/v&gt;'t')</p>");
+    expect(html(render('[a](<u/v>(t))', split))).toBe('<p>[a](&lt;u/v&gt;(t))</p>');
+    expect(html(render('[a](<u/v> "t")', split))).toBe('<p><a href="u/v" title="t">a</a></p>');
+    expect(html(render('[a](<u/v>\n"t")', split))).toBe('<p><a href="u/v" title="t">a</a></p>');
+    expect(html(render('[a](<u/v>)', split))).toBe('<p><a href="u/v">a</a></p>');
+  });
+
+  it.each(['whole', 'char', 'random'] as const)('a tag or comment shown as text holds no autolink, split %s', (split) => {
+    expect(html(render('<a href="https://x.com/docs">docs</a>', split))).toBe('<p>&lt;a href="https://x.com/docs"&gt;docs&lt;/a&gt;</p>');
+    expect(html(render('<img src="https://x.com/a.png">', split))).toBe('<p>&lt;img src="https://x.com/a.png"&gt;</p>');
+    expect(html(render("<video src='https://x.com/v.mp4'></video>", split))).toBe(
+      "<p>&lt;video src='https://x.com/v.mp4'&gt;&lt;/video&gt;</p>",
+    );
+    expect(html(render('<img\nsrc=https://x.com/a.png alt="x">', split))).toBe('<p>&lt;img\nsrc=https://x.com/a.png alt="x"&gt;</p>');
+    expect(html(render('<!-- see https://x.com/a -->', split))).toBe('<p>&lt;!-- see https://x.com/a --&gt;</p>');
+    expect(html(render('<span title="*a*">x</span>', split))).toBe('<p>&lt;span title="*a*"&gt;x&lt;/span&gt;</p>');
+  });
+
+  it('a half-typed tag or comment shows no autolink while streaming, and the plain text rule is unchanged', () => {
+    expect(html(renderOpen('<a href="https://x.com/docs"'))).toBe('<p>&lt;a href="https://x.com/docs"</p>');
+    expect(html(renderOpen('<img src=https://x.com/a.png'))).toBe('<p>&lt;img src=https://x.com/a.png</p>');
+    expect(html(renderOpen('<!-- see https://x.com/a'))).toBe('<p>&lt;!-- see https://x.com/a</p>');
+    expect(html(render('see https://x.com/a.png">'))).toBe(`<p>see ${a('https://x.com/a.png%22%3E')}https://x.com/a.png"&gt;</a></p>`);
+    expect(html(render('a < b and https://x.com/a'))).toBe(`<p>a &lt; b and ${a('https://x.com/a')}https://x.com/a</a></p>`);
+    expect(html(render('<b>https://x.com/a</b>'))).toBe(`<p><b>${a('https://x.com/a')}https://x.com/a</a></b></p>`);
+  });
+});
+
 describe('a lazy line that starts a list, and a tab after a marker (#59, #60)', () => {
   const OL2 = '<ol start="2"><li>x</li></ol>';
   it.each<[string, string]>([

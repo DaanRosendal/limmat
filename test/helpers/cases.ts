@@ -163,6 +163,10 @@ export const XSS: [string, string][] = [
     '[x](javascript&colon;alert(1)) [y](javascript%3Aalert(1)) ![z](javascript&colon;alert(1)) [w](java&Tab;script:alert(1))',
   ],
   ['relative path tricks', '[x](.//evil.com) [y](./\\evil.com) [z](#javascript:alert(1)) [q](?javascript:alert(1))'],
+  [
+    'tags with a link inside, shown as text',
+    '<a href="https://x.com/docs">docs</a> <img src="https://x.com/a.png"> <!-- https://x.com/c --> <a href=https://x.com/u" onclick="alert(1)">',
+  ],
 ];
 
 /** Realistic replies, one per feature area, for the chunk-split fuzz. */
@@ -224,4 +228,6 @@ export const CORPUS: string[] = [
   // A lazy line that starts a list ends the quote (#59), and a tab after a marker still lets the next line continue the paragraph (#60).
   '> q\n2. x\n3. y\n\n> r\n10. f\n\n- a\n  > q\n  2. x\n\n> - a\n> q\n> 2. x\n',
   '-\tx\ntext\n\n1.\tx\nmore\n\n>\tq\ntext\n\n- \tx\n  b\n',
+  // A link destination with an unbalanced parenthesis or a title glued to a pointy destination (#61), and raw HTML tags shown as text with a URL inside (#41).
+  '[a](](/u "t") and x[a]([a](https://x.com "t"), [b](<u/v>"t") and ![c](<u/v>\'t\') then [ok](<u/v> "t") and [p](u(v) "t").\n\nTags: <a href="https://x.com/docs">docs</a> <img src="https://x.com/a.png"> <!-- see https://x.com/c --> <span title="*a*">x</span> and see https://x.com/a.png">, then a half <a href="https://x.com/d"',
 ];

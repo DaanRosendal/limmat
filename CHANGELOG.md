@@ -10,6 +10,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - A NUL character in the text now becomes U+FFFD, as in CommonMark, instead of staying in the output.
 - A line that starts a list now ends the paragraph of a quote or list item instead of joining it, so `> q` followed by `2. x` shows a quote and a list.
 - A tab after a list or quote marker no longer cuts off the next line of the same paragraph.
+- A link destination with an unbalanced `(`, or a title glued to a `<destination>`, now stays text, as in CommonMark, and no longer swallows the text next to it.
+- A raw HTML tag or comment shown as text, like `<a href="https://x.com">`, no longer gets a broken link inside it.
 
 ## [0.8.0] - 2026-11-29
 

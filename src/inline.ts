@@ -240,6 +240,7 @@ function parseDest(s: string, j: number, w: { n: number }): { end: number; href:
     }
     w.n -= k - j;
     if (k >= n) return 'p';
+    if (depth > 0) return null; // parentheses in a plain destination must balance
     dest = s.slice(j, k);
     j = k;
   }
@@ -247,11 +248,13 @@ function parseDest(s: string, j: number, w: { n: number }): { end: number; href:
     while (s[j] === ' ' || s[j] === '\t' || s[j] === '\n') j++;
   };
   const href = () => decodeDest(dest);
+  const from = j;
   skip();
   if (j >= n) return 'p';
   if (s[j] === ')') return { end: j + 1, href: href() };
   const q = s[j];
-  if (q === '"' || q === "'" || q === '(') {
+  // A title is separated from the destination by whitespace, which only a pointy destination can be written without.
+  if ((q === '"' || q === "'" || q === '(') && j > from) {
     const close = q === '(' ? ')' : q;
     const lim = Math.min(n, j + 501); // a title longer than 500 characters is not a title
     let k = j + 1;
@@ -265,6 +268,64 @@ function parseDest(s: string, j: number, w: { n: number }): { end: number; href:
     if (s[j] === ')') return { end: j + 1, href: href(), title: decodeDest(title) };
   }
   return null;
+}
+
+const isWs = (c: string | undefined) => c === ' ' || c === '\t' || c === '\n';
+const TAG_START = /[A-Za-z]/;
+const TAG_CHAR = /[A-Za-z0-9-]/;
+const ATTR_START = /[A-Za-z_:]/;
+const ATTR_CHAR = /[A-Za-z0-9_.:-]/;
+const UNQUOTED_STOP = /[\s"'=<>`]/;
+
+/**
+ * Where the raw HTML tag or comment (CommonMark's open tag, closing tag, and comment) that starts at `s[i]` (a `<`) ends. limmat
+ * shows these as text, and what is inside one is not markdown, so it is skipped whole and holds no autolink. Returns -1 when
+ * it is not one, and -2 when the text ends inside one: it may still become one. One pass, no backtracking. `w.c` is set when
+ * no `-->` follows, so a run of `<!--` openers is not searched again for each.
+ */
+function rawHtml(s: string, i: number, w: { c?: boolean }): number {
+  const n = s.length;
+  let j = i + 1;
+  if (s[j] === '!') {
+    if (s.startsWith('!--', j)) {
+      const e = w.c ? -1 : s.indexOf('-->', i + 2);
+      if (e < 0) w.c = true;
+      return e < 0 ? -2 : e + 3;
+    }
+    return n - j < 3 && '!--'.startsWith(s.slice(j)) ? -2 : -1;
+  }
+  const close = s[j] === '/';
+  if (close) j++;
+  if (j >= n) return -2;
+  if (!TAG_START.test(s[j])) return -1;
+  while (TAG_CHAR.test(s[j] ?? '')) j++;
+  for (;;) {
+    const from = j;
+    while (isWs(s[j])) j++;
+    if (j >= n) return -2;
+    if (s[j] === '>') return j + 1;
+    if (close) return -1;
+    if (s[j] === '/') return j + 1 >= n ? -2 : s[j + 1] === '>' ? j + 2 : -1;
+    if (j === from || !ATTR_START.test(s[j])) return -1; // an attribute is set off by whitespace
+    while (ATTR_CHAR.test(s[++j] ?? '')) {}
+    let k = j;
+    while (isWs(s[k])) k++;
+    if (k >= n) return -2;
+    if (s[k] !== '=') continue;
+    k++;
+    while (isWs(s[k])) k++;
+    if (k >= n) return -2;
+    const q = s[k];
+    if (q === '"' || q === "'") {
+      const e = s.indexOf(q, k + 1);
+      if (e < 0) return -2;
+      j = e + 1;
+    } else {
+      j = k;
+      while (j < n && !UNQUOTED_STOP.test(s[j])) j++;
+      if (j === k) return -1;
+    }
+  }
 }
 
 function trimUrl(u: string): string {
@@ -517,7 +578,7 @@ export function parseInline(s: string, spec: boolean, tags: ReadonlySet<string> 
   let i = 0;
   let runs: Map<number, number[]> | undefined;
   const ptr = new Map<number, number>();
-  const work = { n: 8 * n + 8192 }; // work budget for link destinations, see parseDest
+  const work: { n: number; c?: boolean } = { n: 8 * n + 8192 }; // work budget for link destinations, see parseDest (and rawHtml's flag)
   const text = (to: number) => {
     if (to > ts) out.push({ k: 't', s: s.slice(ts, to) });
   };
@@ -807,7 +868,12 @@ export function parseInline(s: string, spec: boolean, tags: ReadonlySet<string> 
         text(i);
         i = n;
         ts = n;
-      } else i++;
+      } else {
+        // A tag or comment that is shown as text: skip it, so no autolink or emphasis starts inside it. While streaming, the
+        // same for one that is still arriving, so the link does not show until the tag turns out to be none.
+        const e = rawHtml(s, i, work);
+        i = e > 0 ? e : e === -2 && spec ? n : i + 1;
+      }
     } else if (c === '&') {
       ENT.lastIndex = i;
       const m = ENT.exec(s);
