@@ -122,7 +122,7 @@ interface Built {
   code?: HTMLElement;
   lo?: boolean; // a list item that is loose
   num?: number; // a footnote's number
-  x?: true; // shows nothing: a paragraph of link reference definitions
+  x?: true; // shows nothing: a paragraph of link reference definitions, or a footnote definition that repeats a label
 }
 
 const MAX_DEPTH = 12;
@@ -766,6 +766,10 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
         return { n: li, lo };
       }
       case 'n': {
+        // The first definition of a label is the one that counts (as in GFM), also across the freeze point and a rebuild: a repeat
+        // is never logged, so it leaves no trace to roll back.
+        const seen = fnMap.get(u.lab.toLowerCase());
+        if (seen && seen[2] > seen[1]) return { n: h('li'), x: true };
         const [num, refs] = fnUse(u.lab, false);
         const li = h('li');
         li.setAttribute('id', fnId(num));
@@ -822,7 +826,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
   }
 
   function place(root: Element, ctx: Ctx, u: Unit, b: Built): { ctx: Ctx; made?: Element } {
-    if (b.x) return { ctx: null }; // definitions only: nothing to show, and like any paragraph it ends a list
+    if (b.x) return { ctx: u.k === 'n' ? ctx : null }; // nothing to show: a paragraph of definitions ends a list, a repeated note is dropped
     if (u.k === 'li') {
       if (ctx && ctx.k === 'l' && ctx.ord === u.ord && ctx.mk === u.mk) {
         ctx.el.append(b.n);
@@ -1210,7 +1214,7 @@ export function createRenderer(container: HTMLElement, options: Options = {}): R
         held = chunk[chunk.length - 1];
         chunk = chunk.slice(0, -1);
       }
-      chunk = chunk.replace(/\r\n?/g, '\n');
+      chunk = chunk.replace(/\r\n?/g, '\n').replace(/\0/g, '\u{FFFD}'); // CommonMark: a NUL is the replacement character
       if (!chunk) return;
       src += chunk;
       schedule();

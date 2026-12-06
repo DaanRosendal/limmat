@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRenderer } from '../src/index';
+import { renderToString } from '../src/server';
 import { audit, html, render, renderOpen } from './helpers/util';
 
 const EXT = '<a href="https://x.com" target="_blank" rel="noopener noreferrer">';
@@ -1362,5 +1363,48 @@ describe('CommonMark conformance fixes (#37)', () => {
         ?.click();
       expect(clicks).toEqual(['src/x.ts#L1']);
     });
+  });
+});
+
+describe('a duplicate footnote definition is ignored (#62)', () => {
+  const norm = (s: string) => s.replace(/limmat-\d+-fn/g, 'limmat-N-fn');
+  const fn = (md: string, split: 'whole' | 'char' | 'random' = 'whole') => norm(html(render(md, split, { footnotes: true })));
+  const ref = (n: number) => `<sup><a href="#limmat-N-fn-${n}" id="limmat-N-fnref-${n}">${n}</a></sup>`;
+  const note = (n: number, t: string) =>
+    `<li id="limmat-N-fn-${n}" tabindex="-1"><p>${t} <a href="#limmat-N-fnref-${n}" aria-label="Back to reference ${n}">↩</a></p></li>`;
+  const sec = (items: string) => `<section aria-label="Footnotes"><ol>${items}</ol></section>`;
+
+  it.each(['whole', 'char', 'random'] as const)('the first definition wins, split %s', (split) => {
+    expect(fn('a[^x]\n\n[^x]: first\n\n[^x]: dup', split)).toBe(`<p>a${ref(1)}</p>${sec(note(1, 'first'))}`);
+  });
+
+  it.each(['whole', 'char', 'random'] as const)('a repeat after other notes keeps one list, split %s', (split) => {
+    const md = 'a[^x][^y]\n\n[^x]: first\n\n[^y]: second\n\n[^x]: dup[^q]\n\n[^y]: again\n\nafter';
+    expect(fn(md, split)).toBe(`<p>a${ref(1)}${ref(2)}</p>${sec(note(1, 'first') + note(2, 'second'))}<p>after</p>`);
+  });
+
+  it('labels are compared without case', () => {
+    expect(fn('a[^x]\n\n[^x]: first\n\n[^X]: dup\n')).toBe(`<p>a${ref(1)}</p>${sec(note(1, 'first'))}`);
+  });
+
+  it('the repeat is ignored while it is still arriving, and the first stays', () => {
+    const root = renderOpen('a[^x]\n\n[^x]: first\n\n[^x]: du', { footnotes: true });
+    expect(norm(html(root))).toBe(`<p>a${ref(1)}</p>${sec(note(1, 'first'))}`);
+  });
+});
+
+describe('NUL becomes the replacement character (#63)', () => {
+  const nul = String.fromCharCode(0);
+  const bad = String.fromCharCode(0xfffd);
+  it.each(['whole', 'char', 'random'] as const)('in text, a code span, and a fence, split %s', (split) => {
+    const md = `x${nul}y \`c${nul}d\`\n\n\`\`\`\na${nul}b\n\`\`\`\n\n    i${nul}j\n`;
+    const root = render(md, split);
+    expect(html(root.querySelector('p')!)).toBe(`x${bad}y <code>c${bad}d</code>`);
+    expect([...root.querySelectorAll('pre code')].map((c) => c.textContent)).toEqual([`a${bad}b`, `i${bad}j`]);
+    expect(root.textContent).not.toContain(nul);
+  });
+
+  it('renderToString agrees', () => {
+    expect(renderToString(`x${nul}y`)).toContain(`<p>x${bad}y</p>`);
   });
 });

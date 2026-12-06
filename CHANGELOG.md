@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- A repeated footnote definition is now ignored, so the first one wins and ids stay unique, as in cmark-gfm.
+- A NUL character in the text now becomes U+FFFD, as in CommonMark, instead of staying in the output.
+
 ## [0.8.0] - 2026-11-29
 
 ### Added

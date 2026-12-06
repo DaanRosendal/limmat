@@ -219,4 +219,6 @@ export const CORPUS: string[] = [
   'The parser lives in [inline.ts](src/inline.ts#L66), and its tests in [the syntax tests](./test/syntax.test.ts). See [Limits](#limits) below, or the [setup guide](../docs/setup.md?v=2).\n\n![Diagram](docs/flow.png)\n\nThese stay text: [one](javascript&colon;alert(1)), [two](//evil.com), and [three](x:y).\n',
   // A list item whose text starts five columns after the marker opens with indented code (CommonMark 273, 274, 7).
   '1.     indented code\n\n   paragraph\n\n       more code\n\n-\t\tfoo\n- next item\n',
+  // A NUL becomes U+FFFD in text, a code span, and a fence (#63), and a repeated footnote definition is ignored (#62).
+  'NUL: x\x00y and `c\x00d`\n\n```\na\x00b\n```\n\n    i\x00j\n\nNote[^n] and again[^n].\n\n[^n]: first\n\n[^n]: repeated\n\n[^m]: unused\n',
 ];
